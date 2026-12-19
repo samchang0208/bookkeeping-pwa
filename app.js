@@ -15,6 +15,75 @@ var CATEGORIES = {
 var TYPE_LABELS = { income: "收入", expense: "支出", transfer: "轉移", company: "公司提撥" };
 var PROJECT_TAGS = ["旅遊", "節日送禮", "換房計畫"];
 
+/* ---------- 金色線條圖示（inline SVG，離線可用） ---------- */
+var ICON_PATHS = {
+  home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  pen: '<path d="M17 3l4 4L8 20l-5 1 1-5z"/><path d="M14.5 5.5l4 4"/>',
+  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="15" r="1.1"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  utensils: '<path d="M7 3v8M4.5 3v4a2.5 2.5 0 0 0 5 0V3M7 11v10"/><path d="M17 3c-1.8 2-2.5 4.5-2.5 7 0 1.7 1 2.5 2.5 2.5V21M17 3v18"/>',
+  building: '<rect x="5" y="3" width="14" height="18"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/>',
+  car: '<path d="M4 16l1.6-6A2 2 0 0 1 7.5 8.5h9A2 2 0 0 1 18.4 10L20 16"/><rect x="3" y="16" width="18" height="4" rx="1"/><circle cx="7" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+  ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2.5 2.5 0 0 0 0-5z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+  book: '<path d="M5 4h13a1 1 0 0 1 1 1v15H6a1 1 0 0 1-1-1z"/><path d="M5 16a1 1 0 0 1 1-1h13"/>',
+  gift: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8c-4 0-5-1.6-5-3a2.3 2.3 0 0 1 4.6-.6C12.4 6 12 8 12 8zm0 0c4 0 5-1.6 5-3a2.3 2.3 0 0 0-4.6-.6C11.6 6 12 8 12 8z"/>',
+  heart: '<path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7z"/><path d="M6.5 12h3l1.5-2.5 2 4 1.5-1.5h3"/>',
+  shield: '<path d="M12 3l7 2.5V11c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V5.5z"/><path d="M9 11.5l2 2 4-4"/>',
+  key: '<circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16 7l3 3M13.5 9.5l2 2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5a3.5 3.5 0 0 1 0 6.6M18.5 15.4c1.4.8 2.3 2.3 2.6 4.6"/>',
+  dumbbell: '<path d="M7 7v10M4 9.5v5M17 7v10M20 9.5v5M7 12h10"/>',
+  repeat: '<path d="M17 3l3 3-3 3"/><path d="M20 6H8a4 4 0 0 0-4 4v1"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h12a4 4 0 0 0 4-4v-1"/>',
+  percent: '<path d="M18 5L6 19"/><circle cx="7.5" cy="7.5" r="2.8"/><circle cx="16.5" cy="16.5" r="2.8"/>',
+  dots: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  briefcase: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a3 3 0 0 1 3-3h0a3 3 0 0 1 3 3v2M3 13h18"/>',
+  trending: '<path d="M3 17l6-6 4 4 7-8"/><path d="M14 7h6v6"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  sprout: '<path d="M12 21v-8"/><path d="M12 13c0-4 3-6.5 8-6.5 0 5-2.5 8-8 6.5z"/><path d="M12 10C12 6.5 9.5 4.5 5 4.5c0 4.5 2.5 7 7 5.5z"/>',
+  landmark: '<path d="M3 21h18M4 18h16M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3 11l9-7 9 7z"/>',
+  safe: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V6M12 18v-2.5M8.5 12H6M18 12h-2.5"/>',
+  pie: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.5A9 9 0 0 1 21.5 9H15z"/>',
+  arrows: '<path d="M4 7h13M13 3.5L16.5 7 13 10.5"/><path d="M20 17H7M11 13.5L7.5 17 11 20.5"/>',
+  shuffle: '<path d="M3 6h4l10 12h4M3 18h4l2.5-3M14.5 9L17 6h4"/><path d="M18 3.5L21 6l-3 2.5M18 15.5L21 18l-3 2.5"/>',
+  award: '<circle cx="12" cy="9" r="5.5"/><path d="M8.8 13.5L7 21l5-2.6L17 21l-1.8-7.5"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5"/><path d="M4 20h16"/>',
+  upload: '<path d="M12 15V4M7 8l5-5 5 5"/><path d="M4 20h16"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+  plane: '<path d="M3 11l18-7-6 16-3.5-6.5z"/><path d="M11.5 13.5L21 4"/>',
+  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.1 0 3 6 1.6 6 4.2 0 1.2-1.3 2.1-3 2.1-1.3 0-2.5-.5-3.2-1.5"/>',
+  scale: '<path d="M12 4v16M6 20h12"/><path d="M12 6H5m7 0h7"/><path d="M5 6l-2.5 6a3.8 3.8 0 0 0 5 0zM19 6l-2.5 6a3.8 3.8 0 0 0 5 0z"/>'
+};
+var CATEGORY_ICONS = {
+  "食品酒水": "utensils", "居家物業": "home", "行車交通": "car", "交流通訊": "chat",
+  "休閒娛樂": "ticket", "進修學習": "book", "人情往來": "gift", "醫療保健": "heart",
+  "金融保險": "shield", "房屋持有成本": "building", "公費": "users", "運動健身": "dumbbell",
+  "訂閱服務": "repeat", "共同支出/代墊": "scale", "房貸利息": "percent", "其他雜項": "dots",
+  "薪資": "briefcase", "分紅": "trending", "三節獎金": "gift", "女友協助還款": "heart",
+  "投資收益": "sprout", "其他收入": "plus",
+  "還一般貸款本金": "landmark", "存預備金": "safe", "ETF投入": "pie",
+  "持股信託自提": "layers", "帳戶轉帳": "arrows", "其他轉移": "shuffle",
+  "公司信託提撥": "award"
+};
+var TYPE_ICONS = { income: "trending", expense: "wallet", transfer: "arrows", company: "award" };
+var TAG_ICONS = { "旅遊": "plane", "節日送禮": "gift", "換房計畫": "key" };
+function icon(name, cls) {
+  var body = ICON_PATHS[name] || ICON_PATHS.dots;
+  return '<svg class="icon ' + (cls || "") + '" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true">' + body + "</svg>";
+}
+function categoryIcon(category, cls) { return icon(CATEGORY_ICONS[category] || "dots", cls); }
+
+
 /* 關鍵字 → [type, category]，自然語言自動分類用（順序即優先序） */
 var KEYWORD_RULES = [
   /* 先攔「送女友禮物」這類支出，避免被下面的「女友」誤判成協助還款收入 */
@@ -215,13 +284,13 @@ function entryListItem(e) {
   var sub = [e.date, TYPE_LABELS[e.type] + "・" + e.category];
   if (e.necessity) sub.push(e.necessity);
   if (e.tags && e.tags.length) sub.push(e.tags.join("、"));
-  return '<li><div class="entry-main">' +
+  return '<li><span class="entry-icon">' + categoryIcon(e.category) + '</span><div class="entry-main">' +
     '<div class="entry-title">' + esc(e.note || e.category) + "</div>" +
     '<div class="entry-sub">' + esc(sub.join("　")) + "</div></div>" +
     '<span class="entry-amount ' + cls + '">' + sign + fmt(e.amount) + "</span>" +
     '<span class="entry-actions">' +
-    '<button data-action="edit" data-id="' + e.id + '">改</button>' +
-    '<button data-action="delete" data-id="' + e.id + '">刪</button>' +
+    '<button data-action="edit" data-id="' + e.id + '" title="編輯" aria-label="編輯">' + icon("pen") + '</button>' +
+    '<button data-action="delete" data-id="' + e.id + '" title="刪除" aria-label="刪除">' + icon("trash") + '</button>' +
     "</span></li>";
 }
 
@@ -239,7 +308,8 @@ function renderHome() {
   tpl.innerHTML = "";
   templates().forEach(function (t) {
     var btn = document.createElement("button");
-    btn.className = "chip"; btn.type = "button"; btn.textContent = t.label;
+    btn.className = "chip"; btn.type = "button";
+    btn.innerHTML = categoryIcon(t.category) + "<span>" + esc(t.label) + "</span>";
     btn.addEventListener("click", function () {
       addEntry({ type: t.type, category: t.category, amount: t.amount, note: t.category });
     });
@@ -313,7 +383,7 @@ function renderReport() {
   var max = cats.length ? byCat[cats[0]] : 0;
   document.getElementById("r-categories").innerHTML = cats.map(function (c) {
     var pct = max > 0 ? byCat[c] / max * 100 : 0;
-    return '<div class="cat-row"><div class="cat-head"><span>' + esc(c) + "</span><span>" +
+    return '<div class="cat-row"><div class="cat-head"><span class="cat-name">' + categoryIcon(c) + esc(c) + "</span><span>" +
       fmt(byCat[c]) + '</span></div><div class="progress"><div class="bar" style="width:' +
       pct + '%"></div></div></div>';
   }).join("");
@@ -340,6 +410,14 @@ function renderAll() {
 }
 
 /* ---------- 表單與互動 ---------- */
+function updateFieldIcons() {
+  var typeEl = document.getElementById("f-type");
+  var catEl = document.getElementById("f-category");
+  var tIcon = document.getElementById("f-type-icon");
+  var cIcon = document.getElementById("f-category-icon");
+  if (tIcon) tIcon.innerHTML = icon(TYPE_ICONS[typeEl.value] || "wallet");
+  if (cIcon) cIcon.innerHTML = categoryIcon(catEl.value);
+}
 function fillCategories(type, selected) {
   var sel = document.getElementById("f-category");
   sel.innerHTML = "";
@@ -349,6 +427,7 @@ function fillCategories(type, selected) {
     if (c === selected) opt.selected = true;
     sel.appendChild(opt);
   });
+  updateFieldIcons();
 }
 function selectedTags() {
   var out = [];
@@ -369,7 +448,7 @@ function resetForm() {
   fillCategories("expense");
   document.getElementById("f-date").value = todayStr();
   setSelectedTags([]);
-  document.getElementById("form-title").textContent = "手動記一筆";
+  document.getElementById("form-title").innerHTML = icon("pen") + "手動記一筆";
   document.getElementById("f-submit").textContent = "儲存";
   document.getElementById("f-cancel").hidden = true;
 }
@@ -387,7 +466,7 @@ function editEntry(id) {
     r.checked = r.value === (e.necessity || "");
   });
   setSelectedTags(e.tags || []);
-  document.getElementById("form-title").textContent = "編輯紀錄";
+  document.getElementById("form-title").innerHTML = icon("pen") + "編輯紀錄";
   document.getElementById("f-submit").textContent = "更新";
   document.getElementById("f-cancel").hidden = false;
 }
@@ -402,6 +481,15 @@ function switchTab(name) {
 }
 
 function init() {
+  document.querySelectorAll("[data-icon]").forEach(function (el) {
+    el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
+  });
+  var homeAdd = document.getElementById("home-add-btn");
+  if (homeAdd) homeAdd.addEventListener("click", function () {
+    switchTab("add");
+    setTimeout(function () { document.getElementById("nl-input").focus(); }, 50);
+  });
+  document.getElementById("f-category").addEventListener("change", updateFieldIcons);
   document.querySelectorAll(".tab-bar button").forEach(function (b) {
     b.addEventListener("click", function () { switchTab(b.dataset.tab); });
   });
@@ -409,7 +497,8 @@ function init() {
   var tagsBox = document.getElementById("f-tags");
   PROJECT_TAGS.forEach(function (tag) {
     var chip = document.createElement("button");
-    chip.type = "button"; chip.className = "chip"; chip.textContent = tag; chip.dataset.tag = tag;
+    chip.type = "button"; chip.className = "chip"; chip.dataset.tag = tag;
+    chip.innerHTML = icon(TAG_ICONS[tag] || "dots") + "<span>" + esc(tag) + "</span>";
     chip.addEventListener("click", function () { chip.classList.toggle("selected"); });
     tagsBox.appendChild(chip);
   });

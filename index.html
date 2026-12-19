@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#0a0a0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="記帳">
 <title>記帳 PWA</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -24,21 +24,27 @@
   <section id="tab-home" class="tab-panel active">
     <div class="card summary-card">
       <div class="summary-row">
-        <div><span class="label">本月收入</span><strong id="sum-income" class="income">0</strong></div>
-        <div><span class="label">本月支出</span><strong id="sum-expense" class="expense">0</strong></div>
-        <div><span class="label">本月結餘</span><strong id="sum-balance">0</strong></div>
+        <div><span class="label" data-icon="trending">本月收入</span><strong id="sum-income" class="income">0</strong></div>
+        <div><span class="label" data-icon="wallet">本月支出</span><strong id="sum-expense" class="expense">0</strong></div>
+        <div><span class="label" data-icon="scale">本月結餘</span><strong id="sum-balance">0</strong></div>
       </div>
       <p class="hint">轉移（還本金、存預備金、投資）不算支出，另計 <span id="sum-transfer">0</span> 元。</p>
     </div>
 
+    <button id="home-add-btn" class="add-cta" type="button">
+      <span class="add-cta-icon" data-icon="pen"></span>
+      <span class="add-cta-text">記一筆<small>自然語言快速入帳</small></span>
+      <span class="add-cta-plus" data-icon="plus"></span>
+    </button>
+
     <div class="card">
-      <h2>快速範本</h2>
+      <h2 data-icon="layers">快速範本</h2>
       <div id="templates" class="chip-grid"></div>
       <p class="hint">點一下就以今天日期入帳，金額可在「設定」修改。</p>
     </div>
 
     <div class="card">
-      <h2>最近紀錄</h2>
+      <h2 data-icon="list">最近紀錄</h2>
       <ul id="recent-list" class="entry-list"></ul>
       <p id="recent-empty" class="hint">還沒有紀錄，去「記一筆」開始吧。</p>
     </div>
@@ -47,7 +53,7 @@
   <!-- 記一筆 -->
   <section id="tab-add" class="tab-panel">
     <div class="card">
-      <h2>自然語言記帳</h2>
+      <h2 data-icon="spark">自然語言記帳</h2>
       <div class="nl-row">
         <input id="nl-input" type="text" inputmode="text" placeholder="例如：午餐 120、薪水 50000、還貸款 50000" autocomplete="off">
         <button id="nl-submit" class="primary">入帳</button>
@@ -57,10 +63,10 @@
     </div>
 
     <div class="card">
-      <h2 id="form-title">手動記一筆</h2>
+      <h2 id="form-title" data-icon="pen">手動記一筆</h2>
       <form id="entry-form">
         <input type="hidden" id="f-id">
-        <label>類型
+        <label>類型 <span id="f-type-icon" class="field-icon"></span>
           <select id="f-type">
             <option value="expense">支出</option>
             <option value="income">收入</option>
@@ -68,26 +74,26 @@
             <option value="company">公司提撥（獨立追蹤）</option>
           </select>
         </label>
-        <label>分類
+        <label>分類 <span id="f-category-icon" class="field-icon"></span>
           <select id="f-category"></select>
         </label>
-        <label>金額（NT$）
+        <label><span data-icon="coin" class="label-icon"></span>金額（NT$）
           <input id="f-amount" type="number" inputmode="decimal" min="0" step="1" required placeholder="0">
         </label>
-        <label>日期
+        <label><span data-icon="calendar" class="label-icon"></span>日期
           <input id="f-date" type="date" required>
         </label>
         <label>備註
           <input id="f-note" type="text" placeholder="可留空" autocomplete="off">
         </label>
         <fieldset>
-          <legend>必要 / 想要</legend>
+          <legend><span data-icon="check" class="label-icon"></span>必要 / 想要</legend>
           <label class="inline"><input type="radio" name="f-necessity" value="" checked> 未標</label>
           <label class="inline"><input type="radio" name="f-necessity" value="必要"> 必要</label>
           <label class="inline"><input type="radio" name="f-necessity" value="想要"> 想要</label>
         </fieldset>
         <fieldset>
-          <legend>專案標籤</legend>
+          <legend><span data-icon="star" class="label-icon"></span>專案標籤</legend>
           <div id="f-tags" class="chip-grid"></div>
         </fieldset>
         <div class="form-actions">
@@ -101,24 +107,24 @@
   <!-- 還款計畫 -->
   <section id="tab-plan" class="tab-panel">
     <div class="card">
-      <h2>一般貸款</h2>
+      <h2 data-icon="landmark">一般貸款</h2>
       <div class="big-number" id="plan-loan-balance">—</div>
       <div class="progress"><div id="plan-loan-bar" class="bar"></div></div>
       <p class="hint" id="plan-loan-detail"></p>
     </div>
     <div class="card">
-      <h2>緊急預備金</h2>
+      <h2 data-icon="safe">緊急預備金</h2>
       <div class="big-number" id="plan-reserve-total">—</div>
       <div class="progress"><div id="plan-reserve-bar" class="bar"></div></div>
       <p class="hint" id="plan-reserve-detail"></p>
     </div>
     <div class="card">
-      <h2>員工持股信託</h2>
+      <h2 data-icon="layers">員工持股信託</h2>
       <div class="big-number" id="plan-trust-total">—</div>
       <p class="hint" id="plan-trust-detail"></p>
     </div>
     <div class="card">
-      <h2>分配建議</h2>
+      <h2 data-icon="compass">分配建議</h2>
       <p id="plan-advice" class="advice"></p>
       <p class="hint">規則：分紅先補當年預備金至目標，超出還一般貸款；三節獎金與協助還款全數還一般貸款。</p>
     </div>
@@ -127,22 +133,22 @@
   <!-- 月報 -->
   <section id="tab-report" class="tab-panel">
     <div class="card">
-      <h2>月報</h2>
-      <label>月份 <input id="report-month" type="month"></label>
+      <h2 data-icon="chart">月報</h2>
+      <label><span data-icon="calendar" class="label-icon"></span>月份 <input id="report-month" type="month"></label>
       <div class="summary-row">
-        <div><span class="label">收入</span><strong id="r-income" class="income">0</strong></div>
-        <div><span class="label">支出</span><strong id="r-expense" class="expense">0</strong></div>
-        <div><span class="label">轉移</span><strong id="r-transfer">0</strong></div>
+        <div><span class="label" data-icon="trending">收入</span><strong id="r-income" class="income">0</strong></div>
+        <div><span class="label" data-icon="wallet">支出</span><strong id="r-expense" class="expense">0</strong></div>
+        <div><span class="label" data-icon="arrows">轉移</span><strong id="r-transfer">0</strong></div>
       </div>
       <p class="hint" id="r-necessity"></p>
     </div>
     <div class="card">
-      <h2>支出分類</h2>
+      <h2 data-icon="pie">支出分類</h2>
       <div id="r-categories"></div>
       <p id="r-empty" class="hint">這個月沒有支出紀錄。</p>
     </div>
     <div class="card">
-      <h2>該月全部紀錄</h2>
+      <h2 data-icon="list">該月全部紀錄</h2>
       <ul id="r-list" class="entry-list"></ul>
     </div>
   </section>
@@ -150,45 +156,45 @@
   <!-- 設定 -->
   <section id="tab-settings" class="tab-panel">
     <div class="card">
-      <h2>個人設定</h2>
+      <h2 data-icon="gear">個人設定</h2>
       <p class="hint">以下都是可修改的預設值（範本數字），改成你自己的即可。</p>
       <form id="settings-form">
-        <label>每月薪資（範本）<input id="s-salary" type="number" min="0" step="1"></label>
-        <label>每月公費<input id="s-household" type="number" min="0" step="1"></label>
-        <label>每月 ETF 投入<input id="s-etf" type="number" min="0" step="1"></label>
-        <label>每月信託自提<input id="s-trust-own" type="number" min="0" step="1"></label>
-        <label>每月公司信託提撥<input id="s-trust-company" type="number" min="0" step="1"></label>
-        <label>每月協助還款（女友）<input id="s-partner" type="number" min="0" step="1"></label>
-        <label>每月房貸利息（估）<input id="s-mortgage-interest" type="number" min="0" step="1"></label>
-        <label>一般貸款初始餘額<input id="s-loan-initial" type="number" min="0" step="1"></label>
-        <label>每年預備金目標<input id="s-reserve-target" type="number" min="0" step="1"></label>
-        <label>信託參加起始日<input id="s-trust-start" type="date"></label>
+        <label><span data-icon="briefcase" class="label-icon"></span>每月薪資（範本）<input id="s-salary" type="number" min="0" step="1"></label>
+        <label><span data-icon="users" class="label-icon"></span>每月公費<input id="s-household" type="number" min="0" step="1"></label>
+        <label><span data-icon="pie" class="label-icon"></span>每月 ETF 投入<input id="s-etf" type="number" min="0" step="1"></label>
+        <label><span data-icon="layers" class="label-icon"></span>每月信託自提<input id="s-trust-own" type="number" min="0" step="1"></label>
+        <label><span data-icon="award" class="label-icon"></span>每月公司信託提撥<input id="s-trust-company" type="number" min="0" step="1"></label>
+        <label><span data-icon="heart" class="label-icon"></span>每月協助還款（女友）<input id="s-partner" type="number" min="0" step="1"></label>
+        <label><span data-icon="percent" class="label-icon"></span>每月房貸利息（估）<input id="s-mortgage-interest" type="number" min="0" step="1"></label>
+        <label><span data-icon="landmark" class="label-icon"></span>一般貸款初始餘額<input id="s-loan-initial" type="number" min="0" step="1"></label>
+        <label><span data-icon="safe" class="label-icon"></span>每年預備金目標<input id="s-reserve-target" type="number" min="0" step="1"></label>
+        <label><span data-icon="calendar" class="label-icon"></span>信託參加起始日<input id="s-trust-start" type="date"></label>
         <button type="submit" class="primary">儲存設定</button>
         <p id="settings-feedback" class="feedback" role="status"></p>
       </form>
     </div>
     <div class="card">
-      <h2>資料備份 / 與 Muse 分享</h2>
+      <h2 data-icon="download">資料備份 / 與 Muse 分享</h2>
       <p class="hint">資料只存在這台裝置的瀏覽器（localStorage）。匯出 JSON 可備份，也可傳給 Muse 分析；匯入會覆蓋目前資料。</p>
       <div class="form-actions">
-        <button id="btn-export" class="primary">匯出 JSON</button>
-        <label class="file-label">匯入 JSON<input id="file-import" type="file" accept="application/json,.json" hidden></label>
+        <button id="btn-export" class="primary"><span data-icon="download" class="label-icon"></span>匯出 JSON</button>
+        <label class="file-label"><span data-icon="upload" class="label-icon"></span>匯入 JSON<input id="file-import" type="file" accept="application/json,.json" hidden></label>
       </div>
       <p id="data-feedback" class="feedback" role="status"></p>
     </div>
     <div class="card danger">
-      <h2>清除資料</h2>
-      <button id="btn-clear" class="danger-btn">清除全部紀錄與設定</button>
+      <h2 data-icon="trash">清除資料</h2>
+      <button id="btn-clear" class="danger-btn"><span data-icon="trash" class="label-icon"></span>清除全部紀錄與設定</button>
     </div>
   </section>
 </main>
 
 <nav class="tab-bar" aria-label="主選單">
-  <button data-tab="home" class="active">首頁</button>
-  <button data-tab="add">記一筆</button>
-  <button data-tab="plan">還款計畫</button>
-  <button data-tab="report">月報</button>
-  <button data-tab="settings">設定</button>
+  <button data-tab="home" class="active" data-icon="home"><span>首頁</span></button>
+  <button data-tab="add" data-icon="pen"><span>記一筆</span></button>
+  <button data-tab="plan" data-icon="target"><span>還款計畫</span></button>
+  <button data-tab="report" data-icon="chart"><span>月報</span></button>
+  <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
 <script src="app.js"></script>
