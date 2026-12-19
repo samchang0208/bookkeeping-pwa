@@ -526,6 +526,14 @@ function init() {
     input.value = "";
   }
 
+
+  function normalizeDate(v) {
+    v = String(v || "").trim().replace(/\//g, "-");
+    var m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) v = m[1] + "-" + m[2] + "-" + m[3];
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : todayStr();
+  }
+
   document.getElementById("entry-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var id = document.getElementById("f-id").value;
@@ -533,7 +541,7 @@ function init() {
       type: document.getElementById("f-type").value,
       category: document.getElementById("f-category").value,
       amount: Number(document.getElementById("f-amount").value) || 0,
-      date: document.getElementById("f-date").value || todayStr(),
+      date: normalizeDate(document.getElementById("f-date").value),
       note: document.getElementById("f-note").value.trim(),
       necessity: (document.querySelector('input[name="f-necessity"]:checked') || {}).value || "",
       tags: selectedTags()

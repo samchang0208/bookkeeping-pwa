@@ -81,7 +81,7 @@
           <input id="f-amount" type="number" inputmode="decimal" min="0" step="1" required placeholder="0">
         </label>
         <label><span data-icon="calendar" class="label-icon"></span>日期
-          <input id="f-date" type="date" required>
+          <input id="f-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2026-12-19" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" required>
         </label>
         <label>備註
           <input id="f-note" type="text" placeholder="可留空" autocomplete="off">
@@ -168,7 +168,7 @@
         <label><span data-icon="percent" class="label-icon"></span>每月房貸利息（估）<input id="s-mortgage-interest" type="number" min="0" step="1"></label>
         <label><span data-icon="landmark" class="label-icon"></span>一般貸款初始餘額<input id="s-loan-initial" type="number" min="0" step="1"></label>
         <label><span data-icon="safe" class="label-icon"></span>每年預備金目標<input id="s-reserve-target" type="number" min="0" step="1"></label>
-        <label><span data-icon="calendar" class="label-icon"></span>信託參加起始日<input id="s-trust-start" type="date"></label>
+        <label><span data-icon="calendar" class="label-icon"></span>信託參加起始日<input id="s-trust-start" type="text" inputmode="numeric" autocomplete="off" placeholder="2027-01-01" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"></label>
         <button type="submit" class="primary">儲存設定</button>
         <p id="settings-feedback" class="feedback" role="status"></p>
       </form>
