@@ -1,13 +1,14 @@
 "use strict";
 /* 離線快取：相對路徑，GitHub Pages 子路徑也能用。改版時 bump CACHE 名稱。 */
-var CACHE = "bookkeeping-pwa-v5";
+var CACHE = "bookkeeping-pwa-v6";
 var ASSETS = [
   ".",
   "index.html",
   "styles.css",
   "app.js",
   "manifest.webmanifest",
-  "icons/icon.svg"
+  "icons/icon.svg",
+  "icons/icon-180.png"
 ];
 
 self.addEventListener("install", function (event) {
