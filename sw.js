@@ -1,6 +1,6 @@
 "use strict";
 /* 離線快取：相對路徑，GitHub Pages 子路徑也能用。改版時 bump CACHE 名稱。 */
-var CACHE = "bookkeeping-pwa-v8";
+var CACHE = "bookkeeping-pwa-v9";
 var ASSETS = [
   ".",
   "index.html",
@@ -29,16 +29,17 @@ self.addEventListener("activate", function (event) {
 
 self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
+  /* Network-first：有網路時永遠拿最新版（避免舊 index.html / 舊 icon 被快取擋住），
+     離線時才用快取，記帳功能照常可用。 */
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(function (cached) {
-      var network = fetch(event.request).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(event.request, copy); });
-        }
-        return res;
-      }).catch(function () { return cached; });
-      return cached || network;
+    fetch(event.request).then(function (res) {
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(event.request, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(event.request, { ignoreSearch: true });
     })
   );
 });
