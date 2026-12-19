@@ -1,0 +1,8 @@
+# 個人記帳備份不要進版控
+bookkeeping-*.json
+*.local.json
+
+# 系統 / 編輯器
+.DS_Store
+.vscode/
+.idea/
