@@ -312,11 +312,12 @@ function renderHome() {
     btn.innerHTML = categoryIcon(t.category) + "<span>" + esc(t.label) + "</span>";
     btn.addEventListener("click", function () {
       addEntry({ type: t.type, category: t.category, amount: t.amount, note: t.category });
+      showToast("已入帳：" + t.label);
     });
     tpl.appendChild(btn);
   });
 
-  var recent = sortedEntries(state.entries).slice(0, 20);
+  var recent = sortedEntries(state.entries).slice(0, 10);
   document.getElementById("recent-list").innerHTML = recent.map(entryListItem).join("");
   document.getElementById("recent-empty").hidden = recent.length > 0;
 }
@@ -328,7 +329,7 @@ function renderPlan() {
   document.getElementById("plan-loan-bar").style.width = loanPct + "%";
   document.getElementById("plan-loan-detail").textContent =
     "初始 " + fmt(s.loanInitial) + "，已提前還本金 " + fmt(p.repaid) +
-    "（" + loanPct.toFixed(1) + "%）。自己還款記「轉移・還一般貸款本金」；女友協助還款會自動計入，不要重複記轉移。";
+    "（" + loanPct.toFixed(1) + "%）。女友協助還款自動計入，勿重複記。";
 
   document.getElementById("plan-reserve-total").textContent = fmt(p.reserveTotal);
   var reservePct = s.reserveTargetPerYear > 0
@@ -410,24 +411,56 @@ function renderAll() {
 }
 
 /* ---------- 表單與互動 ---------- */
-function updateFieldIcons() {
-  var typeEl = document.getElementById("f-type");
-  var catEl = document.getElementById("f-category");
-  var tIcon = document.getElementById("f-type-icon");
-  var cIcon = document.getElementById("f-category-icon");
-  if (tIcon) tIcon.innerHTML = icon(TYPE_ICONS[typeEl.value] || "wallet");
-  if (cIcon) cIcon.innerHTML = categoryIcon(catEl.value);
+function renderTypeGrid() {
+  var grid = document.getElementById("f-type-grid");
+  var current = document.getElementById("f-type").value;
+  grid.innerHTML = "";
+  Object.keys(TYPE_LABELS).forEach(function (type) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg" + (type === current ? " selected" : "");
+    btn.innerHTML = icon(TYPE_ICONS[type]) + "<span>" + TYPE_LABELS[type] + "</span>";
+    btn.addEventListener("click", function () {
+      document.getElementById("f-type").value = type;
+      renderTypeGrid();
+      fillCategories(type);
+    });
+    grid.appendChild(btn);
+  });
 }
 function fillCategories(type, selected) {
-  var sel = document.getElementById("f-category");
-  sel.innerHTML = "";
-  (CATEGORIES[type] || []).forEach(function (c) {
-    var opt = document.createElement("option");
-    opt.value = c; opt.textContent = c;
-    if (c === selected) opt.selected = true;
-    sel.appendChild(opt);
+  var cats = CATEGORIES[type] || [];
+  if (!selected || cats.indexOf(selected) === -1) selected = cats[0] || "";
+  document.getElementById("f-category").value = selected;
+  var grid = document.getElementById("f-category-grid");
+  grid.innerHTML = "";
+  cats.forEach(function (c) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cat-chip" + (c === selected ? " selected" : "");
+    btn.innerHTML = categoryIcon(c) + "<span>" + esc(c) + "</span>";
+    btn.setAttribute("aria-pressed", c === selected ? "true" : "false");
+    btn.addEventListener("click", function () { fillCategories(type, c); });
+    grid.appendChild(btn);
   });
-  updateFieldIcons();
+}
+var toastTimer = null;
+function showToast(msg) {
+  var toast = document.getElementById("toast");
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toast.hidden = true; }, 2600);
+}
+function setNecessity(value) {
+  document.querySelectorAll("#f-necessity-grid .seg").forEach(function (b) {
+    b.classList.toggle("selected", b.dataset.necessity === (value || ""));
+  });
+}
+function getNecessity() {
+  var sel = document.querySelector("#f-necessity-grid .seg.selected");
+  return sel ? sel.dataset.necessity : "";
 }
 function selectedTags() {
   var out = [];
@@ -445,7 +478,9 @@ function resetForm() {
   document.getElementById("entry-form").reset();
   document.getElementById("f-id").value = "";
   document.getElementById("f-type").value = "expense";
+  renderTypeGrid();
   fillCategories("expense");
+  setNecessity("");
   document.getElementById("f-date").value = todayStr();
   setSelectedTags([]);
   document.getElementById("form-title").innerHTML = icon("pen") + "手動記一筆";
@@ -458,13 +493,12 @@ function editEntry(id) {
   switchTab("add");
   document.getElementById("f-id").value = e.id;
   document.getElementById("f-type").value = e.type;
+  renderTypeGrid();
   fillCategories(e.type, e.category);
   document.getElementById("f-amount").value = e.amount;
   document.getElementById("f-date").value = e.date;
   document.getElementById("f-note").value = e.note || "";
-  document.querySelectorAll('input[name="f-necessity"]').forEach(function (r) {
-    r.checked = r.value === (e.necessity || "");
-  });
+  setNecessity(e.necessity || "");
   setSelectedTags(e.tags || []);
   document.getElementById("form-title").innerHTML = icon("pen") + "編輯紀錄";
   document.getElementById("f-submit").textContent = "更新";
@@ -489,7 +523,6 @@ function init() {
     switchTab("add");
     setTimeout(function () { document.getElementById("nl-input").focus(); }, 50);
   });
-  document.getElementById("f-category").addEventListener("change", updateFieldIcons);
   document.querySelectorAll(".tab-bar button").forEach(function (b) {
     b.addEventListener("click", function () { switchTab(b.dataset.tab); });
   });
@@ -503,8 +536,8 @@ function init() {
     tagsBox.appendChild(chip);
   });
 
-  document.getElementById("f-type").addEventListener("change", function (ev) {
-    fillCategories(ev.target.value);
+  document.querySelectorAll("#f-necessity-grid .seg").forEach(function (b) {
+    b.addEventListener("click", function () { setNecessity(b.dataset.necessity); });
   });
   resetForm();
 
@@ -531,7 +564,12 @@ function init() {
     v = String(v || "").trim().replace(/\//g, "-");
     var m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
     if (m) v = m[1] + "-" + m[2] + "-" + m[3];
-    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : todayStr();
+    var parts = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!parts) return todayStr();
+    var d = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+    var valid = d.getFullYear() === Number(parts[1]) &&
+      d.getMonth() === Number(parts[2]) - 1 && d.getDate() === Number(parts[3]);
+    return valid ? v : todayStr();
   }
 
   document.getElementById("entry-form").addEventListener("submit", function (ev) {
@@ -543,10 +581,14 @@ function init() {
       amount: Number(document.getElementById("f-amount").value) || 0,
       date: normalizeDate(document.getElementById("f-date").value),
       note: document.getElementById("f-note").value.trim(),
-      necessity: (document.querySelector('input[name="f-necessity"]:checked') || {}).value || "",
+      necessity: getNecessity(),
       tags: selectedTags()
     };
-    if (!(data.amount > 0)) return;
+    if (!(data.amount > 0)) {
+      document.getElementById("form-feedback").textContent = "請先輸入金額。";
+      document.getElementById("f-amount").focus();
+      return;
+    }
     if (id) {
       var e = state.entries.find(function (x) { return x.id === id; });
       if (e) Object.assign(e, data);
@@ -556,6 +598,7 @@ function init() {
     }
     resetForm();
     switchTab("home");
+    showToast((id ? "已更新：" : "已入帳：") + TYPE_LABELS[data.type] + "・" + data.category + " " + fmt(data.amount));
   });
   document.getElementById("f-cancel").addEventListener("click", resetForm);
 
@@ -581,9 +624,9 @@ function init() {
       trustOwn: num("s-trust-own"), trustCompany: num("s-trust-company"),
       partner: num("s-partner"), mortgageInterest: num("s-mortgage-interest"),
       loanInitial: num("s-loan-initial"), reserveTargetPerYear: num("s-reserve-target"),
-      trustStartDate: document.getElementById("s-trust-start").value || DEFAULT_SETTINGS.trustStartDate
+      trustStartDate: document.getElementById("s-trust-start").value ? normalizeDate(document.getElementById("s-trust-start").value) : DEFAULT_SETTINGS.trustStartDate
     };
-    saveState(); renderAll();
+    saveState(); renderSettings(); renderAll();
     document.getElementById("settings-feedback").textContent = "設定已儲存。";
   });
 
