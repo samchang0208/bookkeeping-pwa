@@ -304,19 +304,6 @@ function renderHome() {
   document.getElementById("sum-balance").textContent = fmt(income - expense);
   document.getElementById("sum-transfer").textContent = fmt(transfer);
 
-  var tpl = document.getElementById("templates");
-  tpl.innerHTML = "";
-  templates().forEach(function (t) {
-    var btn = document.createElement("button");
-    btn.className = "chip"; btn.type = "button";
-    btn.innerHTML = categoryIcon(t.category) + "<span>" + esc(t.label) + "</span>";
-    btn.addEventListener("click", function () {
-      addEntry({ type: t.type, category: t.category, amount: t.amount, note: t.category });
-      showToast("已入帳：" + t.label);
-    });
-    tpl.appendChild(btn);
-  });
-
   var recent = sortedEntries(state.entries).slice(0, 10);
   document.getElementById("recent-list").innerHTML = recent.map(entryListItem).join("");
   document.getElementById("recent-empty").hidden = recent.length > 0;
