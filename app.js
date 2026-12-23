@@ -90,14 +90,15 @@ function categoryIcon(category, cls) { return icon(CATEGORY_ICONS[category] || "
 /* ---------- 帳戶圖示：依名稱自動推薦，使用者可自選 ---------- */
 var ACCOUNT_ICON_OPTIONS = [
   ["landmark", "銀行"], ["cash", "現金"], ["card", "信用卡"],
-  ["smartphone", "手機支付"], ["chart", "證券"]
+  ["smartphone", "手機支付"]
 ];
-/* 舊版帳戶圖示（錢包/存錢筒/保險箱）與現金同性質，統一對應到現金 */
-var LEGACY_ACCOUNT_ICONS = { wallet: "cash", piggy: "cash", safe: "cash" };
+/* 舊版帳戶圖示對應：錢包/存錢筒/保險箱與現金同性質 → 現金；
+   證券帳戶已由「我的持股」區取代，交割現金本來就在銀行 → 銀行 */
+var LEGACY_ACCOUNT_ICONS = { wallet: "cash", piggy: "cash", safe: "cash", chart: "landmark" };
 function recommendAccountIcon(name) {
   var n = String(name || "").toLowerCase();
   if (/信用卡|credit/.test(n)) return "card";
-  if (/證券|股票|投資|securities|broker/.test(n)) return "chart";
+  if (/證券|securities|broker/.test(n)) return "landmark";
   if (/line\s?pay|街口|全支付|ipass|悠遊|一卡通|icash|全盈|拍錢包|橘子支付|簡單付|歐付寶|台灣pay|px\s?pay|famipay|open錢包|hami|friday|玉山wallet|中信錢包|愛金卡|支付|pay/.test(n)) return "smartphone";
   if (/現金|錢包|存錢筒|保險箱|cash/.test(n)) return "cash";
   if (/銀行|郵局|農會|金庫|bank/.test(n)) return "landmark";
@@ -339,7 +340,7 @@ function normalizeAccounts(list) {
     });
 }
 
-/* 持股：代號/名稱、股數、成本均價、現價（手動更新）；可關聯證券帳戶或填券商 */
+/* 持股：代號/名稱、股數、成本均價、現價（手動更新）；券商自由填寫（舊資料的 accountId 仍保留顯示） */
 function normalizeHoldings(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(function (h) {
@@ -509,7 +510,7 @@ function accountBalance(account, entries) {
   }, 0);
 }
 function totalAssets() {
-  /* 總財產 = 各帳戶餘額（證券帳戶只算交割現金）＋持股市值，避免重複計算 */
+  /* 總財產 = 各帳戶餘額＋持股市值（交割現金放銀行帳戶即可），避免重複計算 */
   return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0)
     + holdingsTotals().value;
 }
@@ -635,7 +636,6 @@ function accountRow(a, withActions) {
   var balance = accountBalance(a);
   var subParts = [];
   if (balance !== (Number(a.initialBalance) || 0)) subParts.push("起始 " + fmt(a.initialBalance));
-  if (accountIconName(a) === "chart") subParts.push("交割現金（持股另計）");
   var sub = subParts.length ? '<div class="entry-sub">' + esc(subParts.join("　")) + "</div>" : "";
   var actions = withActions
     ? '<span class="entry-actions">' +
@@ -691,17 +691,6 @@ function renderHoldings() {
   document.getElementById("holdings-list").innerHTML =
     (state.holdings || []).map(holdingRow).join("");
   document.getElementById("holdings-empty").hidden = (state.holdings || []).length > 0;
-  /* 持股表單的證券帳戶選單：只列證券圖示帳戶，保留目前選擇 */
-  var sel = document.getElementById("h-account");
-  if (sel) {
-    var prev = sel.value;
-    sel.innerHTML = '<option value="">不指定（下方填券商）</option>' +
-      state.accounts.filter(function (a) { return accountIconName(a) === "chart"; })
-        .map(function (a) {
-          return '<option value="' + a.id + '">' + esc(a.name) + "</option>";
-        }).join("");
-    sel.value = accountById(prev) ? prev : "";
-  }
 }
 function renderAccounts() {
   document.getElementById("accounts-total").textContent = fmt(totalAssets());
@@ -1340,8 +1329,9 @@ function editHolding(id) {
   document.getElementById("h-shares").value = h.shares;
   document.getElementById("h-cost").value = h.costPrice;
   document.getElementById("h-price").value = h.currentPrice;
-  document.getElementById("h-account").value = accountById(h.accountId) ? h.accountId : "";
-  document.getElementById("h-broker").value = h.broker || "";
+  /* 舊資料若關聯證券帳戶，把帳戶名稱帶入券商欄，存檔後改以券商文字保存 */
+  var legacyAcct = h.accountId ? accountById(h.accountId) : null;
+  document.getElementById("h-broker").value = h.broker || (legacyAcct ? legacyAcct.name : "");
   document.getElementById("holding-form-title").textContent = "編輯持股";
   document.getElementById("h-submit").textContent = "儲存修改";
   document.getElementById("h-cancel").hidden = false;
@@ -1434,10 +1424,9 @@ function initHoldingForm() {
     }
     var data = {
       code: code, name: name, shares: shares, costPrice: cost, currentPrice: price,
-      accountId: document.getElementById("h-account").value || "",
+      accountId: "",
       broker: document.getElementById("h-broker").value.trim()
     };
-    if (!accountById(data.accountId)) data.accountId = "";
     var id = document.getElementById("h-id").value;
     if (id) {
       var h = (state.holdings || []).find(function (x) { return x.id === id; });

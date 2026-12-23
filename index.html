@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
 <header class="app-header">
@@ -182,7 +182,7 @@
   <section id="tab-settings" class="tab-panel">
     <div class="card">
       <h2 data-icon="wallet">我的帳戶</h2>
-      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。證券帳戶金額請只填交割現金，持股在下方「我的持股」另外計算，避免重複計入總財產。</p>
+      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。持股在下方「我的持股」另外計算、市值併入總財產；交割現金放銀行帳戶即可，避免重複計入。</p>
       <div class="assets-total-row">
         <span class="label">總財產</span>
         <strong id="accounts-total" class="assets-total">NT$0</strong>
@@ -226,7 +226,7 @@
     </div>
     <div class="card holdings-card">
       <h2 data-icon="chart">我的持股</h2>
-      <p class="hint">證券持股獨立放在這裡看：填股數、成本均價與現價（手動更新），市值會併入總財產。證券帳戶那邊只填交割現金，不要再把持股市值填進去。</p>
+      <p class="hint">證券持股獨立放在這裡看：填股數、成本均價與現價（手動更新），市值會併入總財產；交割現金放銀行帳戶即可，不要再把持股市值填進帳戶金額。</p>
       <div class="holdings-totals">
         <div><span class="label">總市值</span><strong id="holdings-total-value">NT$0</strong></div>
         <div><span class="label">總成本</span><strong id="holdings-total-cost">NT$0</strong></div>
@@ -262,13 +262,10 @@
           <label>現價（NT$，手動更新）
             <input id="h-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="留空＝成本價">
           </label>
-          <label>證券帳戶（可選）
-            <select id="h-account"></select>
+          <label>券商（可留空）
+            <input id="h-broker" type="text" placeholder="例如：元大證券" autocomplete="off">
           </label>
         </div>
-        <label>券商（可留空，未選證券帳戶時填）
-          <input id="h-broker" type="text" placeholder="例如：元大證券" autocomplete="off">
-        </label>
         <div class="form-actions account-form-actions">
           <button type="submit" class="primary" id="h-submit">新增持股</button>
           <button type="button" id="h-cancel" class="ghost" hidden>取消編輯</button>
@@ -323,6 +320,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
