@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
 <header class="app-header">
@@ -226,7 +226,7 @@
     </div>
     <div class="card holdings-card">
       <h2 data-icon="chart">我的持股</h2>
-      <p class="hint">證券持股獨立放在這裡看：填股數、成本均價與現價（手動更新），市值會併入總財產；交割現金放銀行帳戶即可，不要再把持股市值填進帳戶金額。</p>
+      <p class="hint">證券持股獨立放在這裡看：選完標的後填庫存股數與成本均價，現價手動更新，市值會併入總財產；交割現金放銀行帳戶即可，不要再把持股市值填進帳戶金額。</p>
       <div class="holdings-totals">
         <div><span class="label">總市值</span><strong id="holdings-total-value">NT$0</strong></div>
         <div><span class="label">總成本</span><strong id="holdings-total-cost">NT$0</strong></div>
@@ -234,7 +234,7 @@
       </div>
       <ul id="holdings-list" class="account-list holdings-list"></ul>
       <p id="holdings-empty" class="hint">還沒有持股，在下方新增第一檔吧（例如代號 0050）。</p>
-      <form id="holding-form">
+      <form id="holding-form" novalidate>
         <input type="hidden" id="h-id">
         <div class="field-label" id="holding-form-title">新增持股</div>
         <label>搜尋標的（代號或名稱）
@@ -246,12 +246,12 @@
         <div id="h-search-results" class="bank-list security-list" role="listbox" aria-label="證券標的" hidden></div>
         <input type="hidden" id="h-code">
         <input type="hidden" id="h-name">
-        <div class="two-col">
-          <label>股數
-            <input id="h-shares" type="number" inputmode="decimal" min="0" step="1" placeholder="0" required>
+        <div class="two-col holding-primary-fields">
+          <label>庫存股數
+            <input id="h-shares" type="number" inputmode="decimal" min="0" step="1" placeholder="例如：1000" required>
           </label>
           <label>成本均價（NT$）
-            <input id="h-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required>
+            <input id="h-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="例如：50" required>
           </label>
         </div>
         <div class="two-col">
@@ -316,6 +316,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

@@ -410,6 +410,13 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 .assets-holdings-row .label { font-size: 13px; color: var(--muted); letter-spacing: .14em; }
 .assets-holdings-row strong { font-size: 18px; color: var(--gold-bright); letter-spacing: .02em; }
 .holdings-card { border-color: var(--gold); }
+/* 選完標的後的主欄位：庫存股數＋成本均價並排醒目顯示（小螢幕也不換行） */
+.two-col.holding-primary-fields { grid-template-columns: 1fr 1fr; margin-top: 4px; }
+.holding-primary-fields label { color: var(--gold-bright); font-weight: 600; }
+.holding-primary-fields input {
+  min-height: 52px; font-size: 18px; font-weight: 600;
+  border-color: var(--gold); font-variant-numeric: tabular-nums;
+}
 .holdings-totals { display: flex; gap: 8px; margin: 14px 0 6px; }
 .holdings-totals > div { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .holdings-totals .label { font-size: 12px; color: var(--muted); letter-spacing: .1em; }

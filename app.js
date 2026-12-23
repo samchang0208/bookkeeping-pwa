@@ -340,7 +340,7 @@ function normalizeAccounts(list) {
     });
 }
 
-/* 持股：代號/名稱、股數、成本均價、現價（手動更新）；券商自由填寫（舊資料的 accountId 仍保留顯示） */
+/* 持股：選完標的後填庫存股數與成本均價，現價手動更新；券商自由填寫（舊資料的 accountId 仍保留顯示） */
 function normalizeHoldings(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(function (h) {
@@ -1482,14 +1482,30 @@ function initHoldingForm() {
     var picked = resolveHoldingSelection();
     var code = picked ? picked.code : "";
     var name = picked ? picked.name : "";
-    var shares = Number(document.getElementById("h-shares").value);
-    var cost = Number(document.getElementById("h-cost").value);
-    var priceRaw = document.getElementById("h-price").value;
+    var sharesRaw = document.getElementById("h-shares").value.trim();
+    var costRaw = document.getElementById("h-cost").value.trim();
+    var shares = Number(sharesRaw);
+    var cost = Number(costRaw);
+    var priceRaw = document.getElementById("h-price").value.trim();
     var price = priceRaw === "" ? cost : Number(priceRaw);
-    if (!code || !(shares > 0) || isNaN(cost) || cost < 0 || isNaN(price) || price < 0) {
-      feedback.textContent = !code
-        ? "請在搜尋欄打代號或名稱，並從清單點選標的。"
-        : "請填股數（大於 0）、成本均價與現價。";
+    if (!code) {
+      feedback.textContent = "請先在搜尋欄打代號或名稱，並從清單點選標的。";
+      document.getElementById("h-search").focus();
+      return;
+    }
+    if (sharesRaw === "" || isNaN(shares) || !(shares > 0)) {
+      feedback.textContent = "請填庫存股數（需大於 0）。";
+      document.getElementById("h-shares").focus();
+      return;
+    }
+    if (costRaw === "" || isNaN(cost) || cost < 0) {
+      feedback.textContent = "請填成本均價（NT$，不可小於 0）。";
+      document.getElementById("h-cost").focus();
+      return;
+    }
+    if (isNaN(price) || price < 0) {
+      feedback.textContent = "現價不可小於 0，留空則以成本均價計算。";
+      document.getElementById("h-price").focus();
       return;
     }
     var data = {
