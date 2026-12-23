@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 <header class="app-header">
@@ -33,8 +33,12 @@
           <span class="label">總財產</span>
           <strong id="assets-total" class="assets-total">NT$0</strong>
         </div>
+        <div id="assets-holdings-row" class="assets-holdings-row" hidden>
+          <span class="label">持股市值</span>
+          <strong id="assets-holdings">NT$0</strong>
+        </div>
         <ul id="assets-list" class="account-list"></ul>
-        <button id="assets-manage-btn" class="ghost small-btn" type="button">管理帳戶</button>
+        <button id="assets-manage-btn" class="ghost small-btn" type="button">管理帳戶與持股</button>
       </div>
     </div>
 
@@ -178,7 +182,7 @@
   <section id="tab-settings" class="tab-panel">
     <div class="card">
       <h2 data-icon="wallet">我的帳戶</h2>
-      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。</p>
+      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。證券帳戶金額請只填交割現金，持股在下方「我的持股」另外計算，避免重複計入總財產。</p>
       <div class="assets-total-row">
         <span class="label">總財產</span>
         <strong id="accounts-total" class="assets-total">NT$0</strong>
@@ -218,6 +222,53 @@
           <button type="button" id="a-cancel" class="ghost" hidden>取消編輯</button>
         </div>
         <p id="account-feedback" class="feedback" role="status"></p>
+      </form>
+    </div>
+    <div class="card holdings-card">
+      <h2 data-icon="chart">我的持股</h2>
+      <p class="hint">證券持股獨立放在這裡看：填股數、成本均價與現價（手動更新），市值會併入總財產。證券帳戶那邊只填交割現金，不要再把持股市值填進去。</p>
+      <div class="holdings-totals">
+        <div><span class="label">總市值</span><strong id="holdings-total-value">NT$0</strong></div>
+        <div><span class="label">總成本</span><strong id="holdings-total-cost">NT$0</strong></div>
+        <div><span class="label">總損益</span><strong id="holdings-total-pnl">NT$0</strong></div>
+      </div>
+      <ul id="holdings-list" class="account-list holdings-list"></ul>
+      <p id="holdings-empty" class="hint">還沒有持股，在下方新增第一檔吧（例如代號 0050）。</p>
+      <form id="holding-form">
+        <input type="hidden" id="h-id">
+        <div class="field-label" id="holding-form-title">新增持股</div>
+        <div class="two-col account-form-cols">
+          <label>股票代號
+            <input id="h-code" type="text" placeholder="例如：0050" autocomplete="off" required>
+          </label>
+          <label>名稱
+            <input id="h-name" type="text" placeholder="例如：元大台灣50" autocomplete="off">
+          </label>
+        </div>
+        <div class="two-col">
+          <label>股數
+            <input id="h-shares" type="number" inputmode="decimal" min="0" step="1" placeholder="0" required>
+          </label>
+          <label>成本均價（NT$）
+            <input id="h-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required>
+          </label>
+        </div>
+        <div class="two-col">
+          <label>現價（NT$，手動更新）
+            <input id="h-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="留空＝成本價">
+          </label>
+          <label>證券帳戶（可選）
+            <select id="h-account"></select>
+          </label>
+        </div>
+        <label>券商（可留空，未選證券帳戶時填）
+          <input id="h-broker" type="text" placeholder="例如：元大證券" autocomplete="off">
+        </label>
+        <div class="form-actions account-form-actions">
+          <button type="submit" class="primary" id="h-submit">新增持股</button>
+          <button type="button" id="h-cancel" class="ghost" hidden>取消編輯</button>
+        </div>
+        <p id="holding-feedback" class="feedback" role="status"></p>
       </form>
     </div>
     <div class="card">
@@ -267,6 +318,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>

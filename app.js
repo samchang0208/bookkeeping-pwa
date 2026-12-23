@@ -339,6 +339,48 @@ function normalizeAccounts(list) {
     });
 }
 
+/* 持股：代號/名稱、股數、成本均價、現價（手動更新）；可關聯證券帳戶或填券商 */
+function normalizeHoldings(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(function (h) {
+    return h && (String(h.code || "").trim() || String(h.name || "").trim());
+  }).map(function (h) {
+    var cost = Math.max(0, Number(h.costPrice) || 0);
+    var price = h.currentPrice == null || h.currentPrice === ""
+      ? cost : Math.max(0, Number(h.currentPrice) || 0);
+    return {
+      id: h.id || uid(),
+      code: String(h.code || "").trim().toUpperCase(),
+      name: String(h.name || "").trim(),
+      shares: Math.max(0, Number(h.shares) || 0),
+      costPrice: cost,
+      currentPrice: price,
+      accountId: typeof h.accountId === "string" ? h.accountId : "",
+      broker: String(h.broker || "").trim()
+    };
+  });
+}
+function holdingStats(h) {
+  var shares = Number(h.shares) || 0;
+  var cost = shares * (Number(h.costPrice) || 0);
+  var value = shares * (Number(h.currentPrice) || 0);
+  var pnl = value - cost;
+  return { cost: cost, value: value, pnl: pnl, pct: cost > 0 ? pnl / cost * 100 : null };
+}
+function holdingsTotals() {
+  return (state.holdings || []).reduce(function (acc, h) {
+    var st = holdingStats(h);
+    acc.cost += st.cost; acc.value += st.value; acc.pnl += st.pnl;
+    return acc;
+  }, { cost: 0, value: 0, pnl: 0 });
+}
+function fmtSigned(n) {
+  return (n > 0 ? "+" : (n < 0 ? "−" : "")) + fmt(Math.abs(n));
+}
+function fmtPct(pct) {
+  if (pct == null || !isFinite(pct)) return "—";
+  return (pct > 0 ? "+" : "") + pct.toFixed(2) + "%";
+}
 
 /* 關鍵字 → [type, category]，自然語言自動分類用（順序即優先序） */
 var KEYWORD_RULES = [
@@ -396,6 +438,7 @@ function loadState() {
       if (parsed && Array.isArray(parsed.entries)) {
         parsed.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
         parsed.accounts = normalizeAccounts(parsed.accounts);
+        parsed.holdings = normalizeHoldings(parsed.holdings);
         if (!parsed.accounts.some(function (a) { return a.id === parsed.defaultAccountId; })) {
           parsed.defaultAccountId = parsed.accounts.length ? parsed.accounts[0].id : "";
         }
@@ -403,7 +446,7 @@ function loadState() {
       }
     }
   } catch (e) { /* 損壞則用預設 */ }
-  return { entries: [], accounts: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+  return { entries: [], accounts: [], holdings: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
 }
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -466,7 +509,9 @@ function accountBalance(account, entries) {
   }, 0);
 }
 function totalAssets() {
-  return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0);
+  /* 總財產 = 各帳戶餘額（證券帳戶只算交割現金）＋持股市值，避免重複計算 */
+  return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0)
+    + holdingsTotals().value;
 }
 
 function addEntry(data) {
@@ -588,8 +633,10 @@ function entryListItem(e) {
 
 function accountRow(a, withActions) {
   var balance = accountBalance(a);
-  var sub = balance !== (Number(a.initialBalance) || 0)
-    ? '<div class="entry-sub">起始 ' + fmt(a.initialBalance) + "</div>" : "";
+  var subParts = [];
+  if (balance !== (Number(a.initialBalance) || 0)) subParts.push("起始 " + fmt(a.initialBalance));
+  if (accountIconName(a) === "chart") subParts.push("交割現金（持股另計）");
+  var sub = subParts.length ? '<div class="entry-sub">' + esc(subParts.join("　")) + "</div>" : "";
   var actions = withActions
     ? '<span class="entry-actions">' +
       '<button data-account-action="edit" data-id="' + a.id + '" title="編輯" aria-label="編輯帳戶">' + icon("pen") + "</button>" +
@@ -601,12 +648,60 @@ function accountRow(a, withActions) {
     actions + "</li>";
 }
 function renderAssets() {
-  var has = state.accounts.length > 0;
+  var has = state.accounts.length > 0 || (state.holdings || []).length > 0;
   document.getElementById("assets-empty").hidden = has;
   document.getElementById("assets-content").hidden = !has;
   document.getElementById("assets-total").textContent = fmt(totalAssets());
+  var ht = holdingsTotals();
+  document.getElementById("assets-holdings-row").hidden = !(state.holdings || []).length;
+  document.getElementById("assets-holdings").textContent = fmt(ht.value);
   document.getElementById("assets-list").innerHTML =
     state.accounts.map(function (a) { return accountRow(a, false); }).join("");
+}
+function holdingRow(h) {
+  var st = holdingStats(h);
+  var cls = st.pnl > 0 ? "income" : (st.pnl < 0 ? "expense" : "");
+  var acct = h.accountId ? accountById(h.accountId) : null;
+  var where = acct ? acct.name : (h.broker || "");
+  var title = [h.code, h.name].filter(Boolean).join(" ");
+  var sub = (Number(h.shares) || 0).toLocaleString("zh-TW") + " 股・成本 " +
+    fmt(h.costPrice) + (where ? "・" + where : "");
+  return '<li><span class="entry-icon"><span class="account-badge">' + icon("chart") + "</span></span>" +
+    '<div class="entry-main"><div class="entry-title">' + esc(title) + "</div>" +
+    '<div class="entry-sub">' + esc(sub) + "</div>" +
+    '<label class="holding-price-label">現價 NT$' +
+    '<input class="holding-price-input" type="number" inputmode="decimal" min="0" step="0.01" ' +
+    'data-holding-price="' + h.id + '" value="' + (Number(h.currentPrice) || 0) +
+    '" aria-label="更新現價"></label></div>' +
+    '<span class="holding-amounts"><span class="entry-amount">' + fmt(st.value) + "</span>" +
+    '<small class="holding-pnl ' + cls + '">' + fmtSigned(st.pnl) +
+    "（" + fmtPct(st.pct) + "）</small></span>" +
+    '<span class="entry-actions">' +
+    '<button data-holding-action="edit" data-id="' + h.id + '" title="編輯" aria-label="編輯持股">' + icon("pen") + "</button>" +
+    '<button data-holding-action="delete" data-id="' + h.id + '" title="刪除" aria-label="刪除持股">' + icon("trash") + "</button></span></li>";
+}
+function renderHoldings() {
+  var ht = holdingsTotals();
+  document.getElementById("holdings-total-value").textContent = fmt(ht.value);
+  document.getElementById("holdings-total-cost").textContent = fmt(ht.cost);
+  var pnlEl = document.getElementById("holdings-total-pnl");
+  pnlEl.textContent = fmtSigned(ht.pnl) + "（" +
+    fmtPct(ht.cost > 0 ? ht.pnl / ht.cost * 100 : null) + "）";
+  pnlEl.className = ht.pnl > 0 ? "income" : (ht.pnl < 0 ? "expense" : "");
+  document.getElementById("holdings-list").innerHTML =
+    (state.holdings || []).map(holdingRow).join("");
+  document.getElementById("holdings-empty").hidden = (state.holdings || []).length > 0;
+  /* 持股表單的證券帳戶選單：只列證券圖示帳戶，保留目前選擇 */
+  var sel = document.getElementById("h-account");
+  if (sel) {
+    var prev = sel.value;
+    sel.innerHTML = '<option value="">不指定（下方填券商）</option>' +
+      state.accounts.filter(function (a) { return accountIconName(a) === "chart"; })
+        .map(function (a) {
+          return '<option value="' + a.id + '">' + esc(a.name) + "</option>";
+        }).join("");
+    sel.value = accountById(prev) ? prev : "";
+  }
 }
 function renderAccounts() {
   document.getElementById("accounts-total").textContent = fmt(totalAssets());
@@ -614,6 +709,7 @@ function renderAccounts() {
     state.accounts.map(function (a) { return accountRow(a, true); }).join("");
   document.getElementById("accounts-empty").hidden = state.accounts.length > 0;
   renderAccountGrid();
+  renderHoldings();
 }
 /* 記一筆帳戶選擇：頁面最上方單一選擇器，快速記帳與手動表單共用（#f-account） */
 function accountFieldLabel(type) {
@@ -1059,6 +1155,80 @@ function switchTab(name) {
   }
 }
 
+function resetHoldingForm() {
+  document.getElementById("holding-form").reset();
+  document.getElementById("h-id").value = "";
+  document.getElementById("holding-form-title").textContent = "新增持股";
+  document.getElementById("h-submit").textContent = "新增持股";
+  document.getElementById("h-cancel").hidden = true;
+  renderHoldings();
+}
+function editHolding(id) {
+  var h = (state.holdings || []).find(function (x) { return x.id === id; });
+  if (!h) return;
+  switchTab("settings");
+  renderHoldings();
+  document.getElementById("h-id").value = h.id;
+  document.getElementById("h-code").value = h.code;
+  document.getElementById("h-name").value = h.name;
+  document.getElementById("h-shares").value = h.shares;
+  document.getElementById("h-cost").value = h.costPrice;
+  document.getElementById("h-price").value = h.currentPrice;
+  document.getElementById("h-account").value = accountById(h.accountId) ? h.accountId : "";
+  document.getElementById("h-broker").value = h.broker || "";
+  document.getElementById("holding-form-title").textContent = "編輯持股";
+  document.getElementById("h-submit").textContent = "儲存修改";
+  document.getElementById("h-cancel").hidden = false;
+  document.getElementById("h-code").focus();
+}
+function initHoldingForm() {
+  document.getElementById("h-cancel").addEventListener("click", resetHoldingForm);
+  document.getElementById("holding-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var feedback = document.getElementById("holding-feedback");
+    var code = document.getElementById("h-code").value.trim().toUpperCase();
+    var name = document.getElementById("h-name").value.trim();
+    var shares = Number(document.getElementById("h-shares").value);
+    var cost = Number(document.getElementById("h-cost").value);
+    var priceRaw = document.getElementById("h-price").value;
+    var price = priceRaw === "" ? cost : Number(priceRaw);
+    if (!code || !(shares > 0) || isNaN(cost) || cost < 0 || isNaN(price) || price < 0) {
+      feedback.textContent = "請填股票代號、股數（大於 0）、成本均價與現價。";
+      return;
+    }
+    var data = {
+      code: code, name: name, shares: shares, costPrice: cost, currentPrice: price,
+      accountId: document.getElementById("h-account").value || "",
+      broker: document.getElementById("h-broker").value.trim()
+    };
+    if (!accountById(data.accountId)) data.accountId = "";
+    var id = document.getElementById("h-id").value;
+    if (id) {
+      var h = (state.holdings || []).find(function (x) { return x.id === id; });
+      if (h) Object.assign(h, data);
+      feedback.textContent = "持股已更新：" + code + " 市值 " + fmt(shares * price);
+    } else {
+      state.holdings = state.holdings || [];
+      state.holdings.push(Object.assign({ id: uid() }, data));
+      feedback.textContent = "已新增持股：" + code + " 市值 " + fmt(shares * price);
+    }
+    saveState(); renderAll(); resetHoldingForm();
+    showToast("持股市值 " + fmt(holdingsTotals().value) + "，總財產 " + fmt(totalAssets()));
+  });
+  /* 持股列現價 inline 快速更新：改完離開欄位即存檔重算 */
+  document.body.addEventListener("change", function (ev) {
+    var input = ev.target.closest ? ev.target.closest("[data-holding-price]") : null;
+    if (!input) return;
+    var h = (state.holdings || []).find(function (x) { return x.id === input.dataset.holdingPrice; });
+    if (!h) return;
+    var price = Number(input.value);
+    if (isNaN(price) || price < 0) { renderHoldings(); return; }
+    h.currentPrice = price;
+    saveState(); renderAll();
+    showToast(h.code + " 現價 " + fmt(price) + "，市值 " + fmt(holdingStats(h).value));
+  });
+}
+
 function initAccountForm() {
   ["assets-setup-btn", "assets-manage-btn"].forEach(function (id) {
     var btn = document.getElementById(id);
@@ -1140,6 +1310,7 @@ function init() {
   }
   window.addEventListener("resize", updateAccountGridFade);
   initAccountForm();
+  initHoldingForm();
 
   var tagsBox = document.getElementById("f-tags");
   PROJECT_TAGS.forEach(function (tag) {
@@ -1233,6 +1404,19 @@ function init() {
   document.getElementById("f-cancel").addEventListener("click", resetForm);
 
   document.body.addEventListener("click", function (ev) {
+    var hbtn = ev.target.closest("button[data-holding-action]");
+    if (hbtn) {
+      if (hbtn.dataset.holdingAction === "edit") editHolding(hbtn.dataset.id);
+      if (hbtn.dataset.holdingAction === "delete") {
+        var holding = (state.holdings || []).find(function (x) { return x.id === hbtn.dataset.id; });
+        if (holding && confirm("刪除持股「" + [holding.code, holding.name].filter(Boolean).join(" ") + "」？")) {
+          state.holdings = state.holdings.filter(function (x) { return x.id !== holding.id; });
+          if (document.getElementById("h-id").value === holding.id) resetHoldingForm();
+          saveState(); renderAll();
+        }
+      }
+      return;
+    }
     var abtn = ev.target.closest("button[data-account-action]");
     if (abtn) {
       if (abtn.dataset.accountAction === "edit") editAccount(abtn.dataset.id);
@@ -1278,9 +1462,9 @@ function init() {
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var payload = {
-      app: "bookkeeping-pwa", version: 2, exportedAt: new Date().toISOString(),
+      app: "bookkeeping-pwa", version: 3, exportedAt: new Date().toISOString(),
       settings: state.settings, entries: state.entries,
-      accounts: state.accounts, defaultAccountId: state.defaultAccountId
+      accounts: state.accounts, holdings: state.holdings || [], defaultAccountId: state.defaultAccountId
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
@@ -1300,12 +1484,13 @@ function init() {
       if (!confirm("匯入將覆蓋目前 " + state.entries.length + " 筆紀錄，確定？")) return;
       state.entries = data.entries;
       state.accounts = normalizeAccounts(data.accounts);
+      state.holdings = normalizeHoldings(data.holdings);
       state.defaultAccountId = state.accounts.some(function (a) { return a.id === data.defaultAccountId; })
         ? data.defaultAccountId : (state.accounts.length ? state.accounts[0].id : "");
       state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
-      saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm();
+      saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm();
       feedback.textContent = "已匯入 " + state.entries.length + " 筆紀錄、" +
-        state.accounts.length + " 個帳戶。";
+        state.accounts.length + " 個帳戶、" + state.holdings.length + " 檔持股。";
     }).catch(function () {
       feedback.textContent = "匯入失敗：檔案不是有效的備份 JSON。";
     });
@@ -1314,8 +1499,8 @@ function init() {
 
   document.getElementById("btn-clear").addEventListener("click", function () {
     if (!confirm("確定清除全部紀錄與設定？此動作無法復原。")) return;
-    state = { entries: [], accounts: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
-    saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm();
+    state = { entries: [], accounts: [], holdings: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+    saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm();
   });
 
   renderSettings();
