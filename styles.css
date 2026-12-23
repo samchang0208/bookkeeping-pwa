@@ -407,13 +407,23 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 .account-company-note { margin: 8px 0 0; }
 
 /* ---------- 我的持股（2026-12-23） ---------- */
-.assets-holdings-row {
-  display: flex; align-items: baseline; justify-content: space-between;
-  padding: 8px 0 10px; border-bottom: 1px solid var(--gold-faint);
+.assets-section { margin-top: 6px; }
+.assets-section[hidden] { display: none; }
+.assets-section + .assets-section {
+  margin-top: 14px; padding-top: 6px;
+  border-top: 1px solid var(--gold-dim);
 }
-.assets-holdings-row[hidden] { display: none; }
-.assets-holdings-row .label { font-size: 13px; color: var(--muted); letter-spacing: .14em; }
-.assets-holdings-row strong { font-size: 18px; color: var(--gold-bright); letter-spacing: .02em; }
+.assets-subtotal-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 8px 0 4px;
+}
+.assets-subtotal-row .label {
+  font-size: 14px; font-weight: 600; color: var(--gold-bright); letter-spacing: .14em;
+}
+.assets-subtotal-row strong {
+  font-size: 20px; font-weight: 600; color: var(--gold-bright);
+  letter-spacing: .02em; font-variant-numeric: tabular-nums; text-align: right;
+}
 .holdings-card { border-color: var(--gold); }
 /* 選完標的後的主欄位：庫存股數＋成本均價並排醒目顯示（小螢幕也不換行） */
 .two-col.holding-primary-fields { grid-template-columns: 1fr 1fr; margin-top: 4px; }

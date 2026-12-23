@@ -514,10 +514,17 @@ function accountBalance(account, entries) {
     return acc + (e.accountId === account.id ? entryAccountEffect(e) : 0);
   }, 0);
 }
+function accountsTotal() {
+  /* 帳戶總財產：只算各帳戶餘額，不含持股 */
+  return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0);
+}
+function holdingsTotalAssets() {
+  /* 持股總財產：只算持股現值總計，不含帳戶餘額 */
+  return holdingsTotals().value;
+}
 function totalAssets() {
-  /* 總財產 = 各帳戶餘額＋持股現值（交割現金放銀行帳戶即可），避免重複計算 */
-  return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0)
-    + holdingsTotals().value;
+  /* 總財產 = 帳戶總財產＋持股總財產（分開計算後加總；交割現金放銀行帳戶即可，避免重複計算） */
+  return accountsTotal() + holdingsTotalAssets();
 }
 
 function addEntry(data) {
@@ -657,11 +664,16 @@ function renderAssets() {
   document.getElementById("assets-empty").hidden = has;
   document.getElementById("assets-content").hidden = !has;
   document.getElementById("assets-total").textContent = fmt(totalAssets());
-  var ht = holdingsTotals();
-  document.getElementById("assets-holdings-row").hidden = !(state.holdings || []).length;
-  document.getElementById("assets-holdings").textContent = fmt(ht.value);
+  document.getElementById("assets-accounts-section").hidden = !state.accounts.length;
+  document.getElementById("assets-accounts-total").textContent = fmt(accountsTotal());
   document.getElementById("assets-list").innerHTML =
     state.accounts.map(function (a) { return accountRow(a, false); }).join("");
+  document.getElementById("assets-holdings-section").hidden = !(state.holdings || []).length;
+  document.getElementById("assets-holdings").textContent = fmt(holdingsTotalAssets());
+  document.getElementById("assets-holdings-list").innerHTML =
+    (state.holdings || []).slice().sort(function (a, b) {
+      return holdingStats(b).value - holdingStats(a).value;
+    }).map(holdingRow).join("");
 }
 var expandedHoldingId = "";
 function holdingRow(h) {
@@ -835,7 +847,7 @@ function refreshHoldingPrices() {
         renderAll();
         status.textContent = "已更新 " + okCount + "/" + holdings.length +
           " 檔（" + source + "）・" + stamp;
-        showToast("股價已更新 " + okCount + " 檔，持股現值 " + fmt(holdingsTotals().value));
+        showToast("股價已更新 " + okCount + " 檔，持股總財產 " + fmt(holdingsTotalAssets()));
       } else {
         status.textContent = "抓不到股價（來源未開放或網路問題），保留目前現價・" + stamp;
         showToast("股價抓取失敗，保留目前現價");
@@ -865,7 +877,7 @@ function renderHoldings() {
   document.getElementById("holdings-empty").hidden = (state.holdings || []).length > 0;
 }
 function renderAccounts() {
-  document.getElementById("accounts-total").textContent = fmt(totalAssets());
+  document.getElementById("accounts-total").textContent = fmt(accountsTotal());
   document.getElementById("accounts-list").innerHTML =
     state.accounts.map(function (a) { return accountRow(a, true); }).join("");
   document.getElementById("accounts-empty").hidden = state.accounts.length > 0;
@@ -1692,7 +1704,7 @@ function initHoldingForm() {
       feedback.textContent = "已新增持股：" + code + " 現值 " + fmt(shares * price);
     }
     saveState(); renderAll(); resetHoldingForm();
-    showToast("持股現值 " + fmt(holdingsTotals().value) + "，總財產 " + fmt(totalAssets()));
+    showToast("持股總財產 " + fmt(holdingsTotalAssets()) + "，總財產 " + fmt(totalAssets()));
   });
 }
 
@@ -1755,7 +1767,7 @@ function initAccountForm() {
       feedback.textContent = "已新增帳戶：" + name + " " + fmt(balance);
     }
     saveState(); renderAll(); resetAccountForm();
-    showToast("總財產 " + fmt(totalAssets()));
+    showToast("帳戶總財產 " + fmt(accountsTotal()) + "，總財產 " + fmt(totalAssets()));
   });
 }
 
