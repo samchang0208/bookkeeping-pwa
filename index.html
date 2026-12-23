@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=33">
+<link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
 <header class="app-header">
@@ -237,19 +237,15 @@
       <form id="holding-form">
         <input type="hidden" id="h-id">
         <div class="field-label" id="holding-form-title">新增持股</div>
-        <label>選擇標的（輸入代號或名稱搜尋）
-          <input id="h-search" type="search" placeholder="例如：0050、台積電、聯詠" autocomplete="off">
+        <label>搜尋標的（代號或名稱）
+          <span class="security-search-wrap">
+            <input id="h-search" type="search" placeholder="打「台」選台積電，或打代號 3034" autocomplete="off">
+            <button type="button" id="h-search-clear" class="security-clear" hidden>更換</button>
+          </span>
         </label>
         <div id="h-search-results" class="bank-list security-list" role="listbox" aria-label="證券標的" hidden></div>
-        <p id="h-search-empty" class="hint" hidden>清單裡找不到，可直接在下方手動填代號與名稱。</p>
-        <div class="two-col account-form-cols">
-          <label>股票代號
-            <input id="h-code" type="text" placeholder="例如：0050" autocomplete="off" required>
-          </label>
-          <label>名稱
-            <input id="h-name" type="text" placeholder="例如：元大台灣50" autocomplete="off">
-          </label>
-        </div>
+        <input type="hidden" id="h-code">
+        <input type="hidden" id="h-name">
         <div class="two-col">
           <label>股數
             <input id="h-shares" type="number" inputmode="decimal" min="0" step="1" placeholder="0" required>
@@ -320,6 +316,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

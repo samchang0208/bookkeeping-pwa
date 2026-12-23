@@ -1297,6 +1297,20 @@ function searchSecurities(query, limit) {
     else if (name.toUpperCase().indexOf(q) !== -1) namePart.push(sec);
     else if (code.indexOf(q) !== -1) codePart.push(sec);
   });
+  /* 名稱搜尋（如打「台」）：一般股票（4 碼）優先、短名稱優先，
+     台積電/台達電才不會被一堆台新 ETF 擠出前 30 筆 */
+  var POPULAR = ["2330", "2317", "2454", "2308", "2382", "2412", "2881", "2882",
+    "2891", "2303", "3711", "3034", "0050", "0056", "00878", "006208"];
+  function byName(a, b) {
+    var pa = POPULAR.indexOf(a[0]), pb = POPULAR.indexOf(b[0]);
+    if (pa !== -1 || pb !== -1) return (pa === -1 ? 99 : pa) - (pb === -1 ? 99 : pb);
+    var sa = /^\d{4}$/.test(a[0]) ? 0 : 1, sb = /^\d{4}$/.test(b[0]) ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    if (a[1].length !== b[1].length) return a[1].length - b[1].length;
+    return a[0] < b[0] ? -1 : 1;
+  }
+  namePrefix.sort(byName); namePart.sort(byName);
+  codePrefix.sort(function (a, b) { return a[0].length - b[0].length || (a[0] < b[0] ? -1 : 1); });
   return exact.concat(codePrefix, namePrefix, namePart, codePart).slice(0, max);
 }
 function securityByCode(code) {
@@ -1307,9 +1321,26 @@ function securityByCode(code) {
   return null;
 }
 
+function setSelectedSecurity(code, name) {
+  document.getElementById("h-code").value = code || "";
+  document.getElementById("h-name").value = name || "";
+  var input = document.getElementById("h-search");
+  input.value = [code, name].filter(Boolean).join(" ");
+  input.classList.toggle("is-selected", !!(code || name));
+  document.getElementById("h-search-clear").hidden = !(code || name);
+}
+function clearSelectedSecurity(clearInput) {
+  document.getElementById("h-code").value = "";
+  document.getElementById("h-name").value = "";
+  var input = document.getElementById("h-search");
+  if (clearInput) input.value = "";
+  input.classList.remove("is-selected");
+  document.getElementById("h-search-clear").hidden = true;
+}
 function resetHoldingForm() {
   document.getElementById("holding-form").reset();
   document.getElementById("h-id").value = "";
+  clearSelectedSecurity(true);
   document.getElementById("holding-form-title").textContent = "新增持股";
   document.getElementById("h-submit").textContent = "新增持股";
   document.getElementById("h-cancel").hidden = true;
@@ -1322,9 +1353,7 @@ function editHolding(id) {
   switchTab("settings");
   renderHoldings();
   document.getElementById("h-id").value = h.id;
-  document.getElementById("h-code").value = h.code;
-  document.getElementById("h-name").value = h.name;
-  document.getElementById("h-search").value = [h.code, h.name].filter(Boolean).join(" ");
+  setSelectedSecurity(h.code, h.name);
   hideSecurityResults();
   document.getElementById("h-shares").value = h.shares;
   document.getElementById("h-cost").value = h.costPrice;
@@ -1335,28 +1364,37 @@ function editHolding(id) {
   document.getElementById("holding-form-title").textContent = "編輯持股";
   document.getElementById("h-submit").textContent = "儲存修改";
   document.getElementById("h-cancel").hidden = false;
-  document.getElementById("h-code").focus();
+  document.getElementById("h-shares").focus();
 }
 var securityActiveIndex = -1;
+var securityOptions = [];
 function hideSecurityResults() {
   var box = document.getElementById("h-search-results");
   if (box) { box.hidden = true; box.innerHTML = ""; }
-  var empty = document.getElementById("h-search-empty");
-  if (empty) empty.hidden = true;
   securityActiveIndex = -1;
+  securityOptions = [];
 }
 function selectSecurity(sec) {
-  document.getElementById("h-code").value = sec[0];
-  document.getElementById("h-name").value = sec[1];
-  document.getElementById("h-search").value = sec[0] + " " + sec[1];
+  setSelectedSecurity(sec[0], sec[1]);
+  hideSecurityResults();
+  document.getElementById("h-shares").focus();
+}
+function selectCustomSecurity(text) {
+  var q = String(text || "").trim();
+  if (!q) return;
+  /* 代號型自訂（如未上市代號）存代號；名稱型自訂存名稱，代號欄留同值供顯示 */
+  if (/^[A-Za-z0-9.\-]+$/.test(q)) setSelectedSecurity(q.toUpperCase(), "");
+  else setSelectedSecurity(q, "");
   hideSecurityResults();
   document.getElementById("h-shares").focus();
 }
 function renderSecurityResults() {
-  var q = document.getElementById("h-search").value;
+  var input = document.getElementById("h-search");
+  var q = input.value;
   var box = document.getElementById("h-search-results");
   var results = searchSecurities(q, 30);
   box.innerHTML = "";
+  securityOptions = results.slice();
   securityActiveIndex = results.length ? 0 : -1;
   results.forEach(function (sec, idx) {
     var btn = document.createElement("button");
@@ -1368,14 +1406,52 @@ function renderSecurityResults() {
     btn.addEventListener("click", function () { selectSecurity(sec); });
     box.appendChild(btn);
   });
-  box.hidden = !results.length;
-  document.getElementById("h-search-empty").hidden = !(q.trim() && !results.length);
+  if (q.trim() && !results.length) {
+    var custom = document.createElement("button");
+    custom.type = "button";
+    custom.className = "bank-option security-option selected";
+    custom.setAttribute("role", "option");
+    custom.innerHTML = "<span class=\"security-code\">自訂</span><span>使用自訂標的：" + esc(q.trim()) + "</span>";
+    custom.addEventListener("mousedown", function (ev) { ev.preventDefault(); selectCustomSecurity(q); });
+    custom.addEventListener("click", function () { selectCustomSecurity(q); });
+    box.appendChild(custom);
+    securityOptions = [["__custom__", q.trim()]];
+    securityActiveIndex = 0;
+  }
+  box.hidden = !box.children.length;
+}
+/* 送出時解析單一搜尋欄：已選定 > 代號/名稱完全符合 > 查無清單時自訂；只有部分關鍵字則要求點選 */
+function resolveHoldingSelection() {
+  var code = document.getElementById("h-code").value.trim();
+  var name = document.getElementById("h-name").value.trim();
+  if (code || name) return { code: code.toUpperCase(), name: name };
+  var q = document.getElementById("h-search").value.trim();
+  if (!q) return null;
+  var byCode = securityByCode(q);
+  if (byCode) return { code: byCode[0], name: byCode[1] };
+  var exactName = TW_SECURITIES.filter(function (sec) { return sec[1] === q; });
+  if (exactName.length === 1) return { code: exactName[0][0], name: exactName[0][1] };
+  if (searchSecurities(q, 1).length) return null;
+  return /^[A-Za-z0-9.\-]+$/.test(q) ? { code: q.toUpperCase(), name: "" } : { code: q, name: "" };
 }
 function initSecuritySearch() {
   var input = document.getElementById("h-search");
-  input.addEventListener("input", renderSecurityResults);
-  input.addEventListener("focus", function () { if (input.value.trim()) renderSecurityResults(); });
+  input.addEventListener("input", function () {
+    /* 改動已選定的文字即取消選定，重新搜尋 */
+    var selected = [document.getElementById("h-code").value,
+      document.getElementById("h-name").value].filter(Boolean).join(" ");
+    if (selected && input.value !== selected) clearSelectedSecurity(false);
+    renderSecurityResults();
+  });
+  input.addEventListener("focus", function () {
+    if (input.value.trim() && !input.classList.contains("is-selected")) renderSecurityResults();
+  });
   input.addEventListener("blur", function () { setTimeout(hideSecurityResults, 150); });
+  document.getElementById("h-search-clear").addEventListener("click", function () {
+    clearSelectedSecurity(true);
+    hideSecurityResults();
+    input.focus();
+  });
   input.addEventListener("keydown", function (ev) {
     var box = document.getElementById("h-search-results");
     var options = box.querySelectorAll(".security-option");
@@ -1390,20 +1466,11 @@ function initSecuritySearch() {
       options[securityActiveIndex].scrollIntoView({ block: "nearest" });
     } else if (ev.key === "Enter" && !box.hidden) {
       ev.preventDefault();
-      var results = searchSecurities(input.value, 30);
-      if (results[securityActiveIndex]) selectSecurity(results[securityActiveIndex]);
+      var sec = securityOptions[securityActiveIndex];
+      if (!sec) return;
+      if (sec[0] === "__custom__") selectCustomSecurity(sec[1]);
+      else selectSecurity(sec);
     }
-  });
-  /* 直接填代號時自動帶名稱（名稱空白或仍是舊標的名稱時） */
-  document.getElementById("h-code").addEventListener("change", function (ev) {
-    var sec = securityByCode(ev.target.value);
-    if (!sec) return;
-    ev.target.value = sec[0];
-    var nameInput = document.getElementById("h-name");
-    if (!nameInput.value.trim() || securityByCode(document.getElementById("h-search").value.split(" ")[0])) {
-      nameInput.value = sec[1];
-    }
-    document.getElementById("h-search").value = sec[0] + " " + sec[1];
   });
 }
 function initHoldingForm() {
@@ -1412,14 +1479,17 @@ function initHoldingForm() {
   document.getElementById("holding-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var feedback = document.getElementById("holding-feedback");
-    var code = document.getElementById("h-code").value.trim().toUpperCase();
-    var name = document.getElementById("h-name").value.trim();
+    var picked = resolveHoldingSelection();
+    var code = picked ? picked.code : "";
+    var name = picked ? picked.name : "";
     var shares = Number(document.getElementById("h-shares").value);
     var cost = Number(document.getElementById("h-cost").value);
     var priceRaw = document.getElementById("h-price").value;
     var price = priceRaw === "" ? cost : Number(priceRaw);
     if (!code || !(shares > 0) || isNaN(cost) || cost < 0 || isNaN(price) || price < 0) {
-      feedback.textContent = "請填股票代號、股數（大於 0）、成本均價與現價。";
+      feedback.textContent = !code
+        ? "請在搜尋欄打代號或名稱，並從清單點選標的。"
+        : "請填股數（大於 0）、成本均價與現價。";
       return;
     }
     var data = {

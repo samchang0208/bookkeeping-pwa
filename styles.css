@@ -426,7 +426,19 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
   font-size: 14px; text-align: right;
 }
 
-/* 持股標的搜尋下拉（2026-12-23） */
+/* 持股標的單一搜尋欄（2026-12-23）：打字即跳建議，選定後顯示代號＋名稱 */
+.security-search-wrap { position: relative; display: block; }
+.security-search-wrap input { width: 100%; padding-right: 72px; box-sizing: border-box; }
+.security-search-wrap input.is-selected {
+  border-color: var(--gold); color: var(--gold-bright); font-weight: 600;
+  background: rgba(201, 162, 39, .10);
+}
+.security-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  min-height: 36px; padding: 4px 12px; font-size: 13px;
+  border: 1px solid var(--gold-dim); border-radius: 999px;
+  background: rgba(10, 10, 11, .85); color: var(--gold-bright); cursor: pointer;
+}
 .security-list { margin: -4px 0 12px; }
 .security-option { min-height: 48px; }
 .security-code {
