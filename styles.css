@@ -322,19 +322,28 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 }
 .bank-option:last-child { border-bottom: none; }
 .bank-option.selected { background: rgba(201, 162, 39, .16); color: var(--gold-bright); font-weight: 600; }
-.bank-badge {
+/* 銀行徽章與一般帳戶圖示共用同一尺寸規格，各帳戶 icon 大小統一 */
+.bank-badge, .account-badge {
   flex: none; width: 36px; height: 36px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--gold); color: var(--gold-bright);
   background: radial-gradient(circle at 35% 30%, rgba(227,197,101,.22), rgba(10,10,11,.9) 70%);
+  box-sizing: border-box;
 }
-.bank-badge .bank-mark { width: 22px; height: 22px; display: block; }
-.bank-badge.small { width: 22px; height: 22px; border-width: 1px; }
-.bank-badge.small .bank-mark { width: 14px; height: 14px; }
-.chip.selected .bank-badge { color: #171204; border-color: #171204; background: rgba(23,18,4,.12); }
-.account-list .entry-icon { padding: 0; border: none; background: none; }
-.account-list .entry-icon .bank-badge { width: 38px; height: 38px; }
-.account-list .entry-icon .bank-badge .bank-mark { width: 24px; height: 24px; }
+.bank-badge .bank-mark, .account-badge .icon { width: 22px; height: 22px; display: block; }
+.bank-badge.small, .account-badge.small { width: 22px; height: 22px; border-width: 1px; }
+.bank-badge.small .bank-mark, .account-badge.small .icon { width: 14px; height: 14px; }
+.chip.selected .bank-badge, .chip.selected .account-badge { color: #171204; border-color: #171204; background: rgba(23,18,4,.12); }
+.chip.selected .account-badge .icon { color: #171204; }
+/* 帳戶列表（首頁我的財產／設定我的帳戶）：固定寬度 icon 欄，名稱對齊 */
+.account-list .entry-icon {
+  flex: none; width: 38px; height: 38px; padding: 0; border: none; background: none;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.account-list .entry-icon .bank-badge,
+.account-list .entry-icon .account-badge { width: 38px; height: 38px; }
+.account-list .entry-icon .bank-badge .bank-mark,
+.account-list .entry-icon .account-badge .icon { width: 24px; height: 24px; }
 
 /* ---------- 記帳帳戶選擇（扣款/存款，2026-12-23） ---------- */
 .account-chip-grid { gap: 8px; }

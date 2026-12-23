@@ -229,7 +229,9 @@ function bankBadgeHTML(bank, small) {
 function accountBadgeHTML(account, small) {
   var bank = account && account.bank ? bankById(account.bank) : null;
   if (bank) return bankBadgeHTML(bank, small);
-  return icon(accountIconName(account));
+  /* 一般帳戶圖示也包進與銀行徽章同尺寸的圓框，各帳戶 icon 大小統一 */
+  return '<span class="account-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
+    icon(accountIconName(account)) + "</span>";
 }
 
 function normalizeAccounts(list) {
@@ -503,13 +505,9 @@ function accountRow(a, withActions) {
       '<button data-account-action="edit" data-id="' + a.id + '" title="編輯" aria-label="編輯帳戶">' + icon("pen") + "</button>" +
       '<button data-account-action="delete" data-id="' + a.id + '" title="刪除" aria-label="刪除帳戶">' + icon("trash") + "</button></span>"
     : "";
-  var isBank = !!(a.bank && bankById(a.bank));
-  var amountText = isBank
-    ? Math.round(balance).toLocaleString("zh-TW") : fmt(balance);
   return '<li><span class="entry-icon">' + accountBadgeHTML(a) + '</span>' +
-    '<div class="entry-main"><div class="entry-title">' + esc(a.name) +
-    (isBank ? "：" : "") + "</div>" + sub + "</div>" +
-    '<span class="entry-amount' + (balance < 0 ? " expense" : "") + '">' + amountText + "</span>" +
+    '<div class="entry-main"><div class="entry-title">' + esc(a.name) + "</div>" + sub + "</div>" +
+    '<span class="entry-amount' + (balance < 0 ? " expense" : "") + '">' + fmt(balance) + "</span>" +
     actions + "</li>";
 }
 function renderAssets() {
