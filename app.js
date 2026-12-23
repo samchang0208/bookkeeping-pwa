@@ -106,67 +106,126 @@ function accountIconName(account) {
   return recommendAccountIcon(account && account.name);
 }
 
-/* 台灣銀行清單：[id, 名稱, 字徽, 搜尋關鍵字]。字徽為黑金主題的金色字徽，
-   作為 logo 呈現（不使用各銀行商標圖檔，離線可用）。 */
+/* 台灣銀行清單：[id, 名稱, 搜尋關鍵字]。徽章圖形見 BANK_MARKS：
+   原創幾何圖形標誌（黑金線條風），不使用各銀行商標圖檔、不用文字，離線可用。 */
 var TAIWAN_BANKS = [
-  ["bot", "臺灣銀行", "臺", "台灣銀行 台銀 bot"],
-  ["landbank", "土地銀行", "土", "土銀 land bank"],
-  ["tcb", "合庫銀行", "合", "合庫 合作金庫 合作金庫銀行 tcb"],
-  ["firstbank", "第一銀行", "一", "一銀 第一商銀 first"],
-  ["hncb", "華南銀行", "華", "華銀 華南商銀 hncb"],
-  ["chb", "彰化銀行", "彰", "彰銀 chb"],
-  ["scsb", "上海商業儲蓄銀行", "上", "上海商銀 上銀 scsb"],
-  ["fubon", "台北富邦銀行", "富", "富邦 北富邦 fubon"],
-  ["cathay", "國泰世華銀行", "國", "國泰 cathay"],
-  ["bok", "高雄銀行", "高", "高銀 bok"],
-  ["megabank", "兆豐銀行", "兆", "兆豐商銀 mega"],
-  ["citibank", "花旗銀行（台灣）", "花", "花旗 citi citibank"],
-  ["obank", "王道銀行", "王", "王道 o-bank obank"],
-  ["tbb", "台灣中小企業銀行", "企", "台灣企銀 企銀 tbb"],
-  ["sc", "渣打銀行（台灣）", "渣", "渣打 standard chartered"],
-  ["tcbbank", "台中銀行", "中", "台中商銀 tcbbank"],
-  ["ktb", "京城銀行", "京", "京城 ktb"],
-  ["hsbc", "匯豐銀行（台灣）", "匯", "匯豐 hsbc"],
-  ["mizuho", "瑞穗銀行", "瑞", "瑞穗 mizuho"],
-  ["boa", "美國銀行", "美", "美銀 bank of america boa"],
-  ["bnp", "法國巴黎銀行", "巴", "法巴 bnp paribas"],
-  ["bbl", "泰國盤谷銀行", "盤", "盤谷 bangkok bank"],
-  ["metrobank", "菲律賓首都銀行", "首", "首都 metrobank"],
-  ["sbi", "印度國家銀行", "印", "印度 sbi"],
-  ["skbank", "新光銀行", "新", "新光 skbank"],
-  ["sunnybank", "陽信銀行", "陽", "陽信 sunny"],
-  ["cota", "三信商業銀行", "三", "三信 cota"],
-  ["bop", "板信商業銀行", "板", "板信 bop"],
-  ["hwatai", "華泰銀行", "泰", "華泰 hwatai"],
-  ["taipeistar", "瑞興銀行", "興", "瑞興 taipei star"],
-  ["ubot", "聯邦銀行", "聯", "聯邦 ubot"],
-  ["feib", "遠東國際商業銀行", "遠", "遠東商銀 feib"],
-  ["yuantabank", "元大銀行", "元", "元大 yuanta"],
-  ["sinopac", "永豐銀行", "永", "永豐 sinopac"],
-  ["esun", "玉山銀行", "玉", "玉山 esun e.sun"],
-  ["kgibank", "凱基銀行", "凱", "凱基 kgi"],
-  ["dbs", "星展銀行（台灣）", "星", "星展 dbs"],
-  ["taishin", "台新銀行", "新", "台新 taishin richart"],
-  ["entie", "安泰銀行", "安", "安泰 entie"],
-  ["ctbc", "中國信託銀行", "信", "中信 中國信託 ctbc"],
-  ["nextbank", "將來銀行", "將", "將來 next bank"],
-  ["linebank", "LINE Bank（連線商業銀行）", "L", "line bank 連線"],
-  ["rakuten", "樂天國際商業銀行", "樂", "樂天 rakuten"],
-  ["eximbank", "中國輸出入銀行", "輸", "輸出入 exim"],
-  ["agribank", "全國農業金庫", "農", "農業金庫 agribank"],
-  ["post", "郵局（中華郵政）", "郵", "郵局 中華郵政 post"],
-  ["farmers", "農會／漁會", "農", "農會 漁會 信用部"],
-  ["creditunion", "信用合作社", "信", "信合社 信用合作社"]
+  ["bot", "臺灣銀行", "台灣銀行 台銀 bot"],
+  ["landbank", "土地銀行", "土銀 land bank"],
+  ["tcb", "合庫銀行", "合庫 合作金庫 合作金庫銀行 tcb"],
+  ["firstbank", "第一銀行", "一銀 第一商銀 first"],
+  ["hncb", "華南銀行", "華銀 華南商銀 hncb"],
+  ["chb", "彰化銀行", "彰銀 chb"],
+  ["scsb", "上海商業儲蓄銀行", "上海商銀 上銀 scsb"],
+  ["fubon", "台北富邦銀行", "富邦 北富邦 fubon"],
+  ["cathay", "國泰世華銀行", "國泰 cathay"],
+  ["bok", "高雄銀行", "高銀 bok"],
+  ["megabank", "兆豐銀行", "兆豐商銀 mega"],
+  ["citibank", "花旗銀行（台灣）", "花旗 citi citibank"],
+  ["obank", "王道銀行", "王道 o-bank obank"],
+  ["tbb", "台灣中小企業銀行", "台灣企銀 企銀 tbb"],
+  ["sc", "渣打銀行（台灣）", "渣打 standard chartered"],
+  ["tcbbank", "台中銀行", "台中商銀 tcbbank"],
+  ["ktb", "京城銀行", "京城 ktb"],
+  ["hsbc", "匯豐銀行（台灣）", "匯豐 hsbc"],
+  ["mizuho", "瑞穗銀行", "瑞穗 mizuho"],
+  ["boa", "美國銀行", "美銀 bank of america boa"],
+  ["bnp", "法國巴黎銀行", "法巴 bnp paribas"],
+  ["bbl", "泰國盤谷銀行", "盤谷 bangkok bank"],
+  ["metrobank", "菲律賓首都銀行", "首都 metrobank"],
+  ["sbi", "印度國家銀行", "印度 sbi"],
+  ["skbank", "新光銀行", "新光 skbank"],
+  ["sunnybank", "陽信銀行", "陽信 sunny"],
+  ["cota", "三信商業銀行", "三信 cota"],
+  ["bop", "板信商業銀行", "板信 bop"],
+  ["hwatai", "華泰銀行", "華泰 hwatai"],
+  ["taipeistar", "瑞興銀行", "瑞興 taipei star"],
+  ["ubot", "聯邦銀行", "聯邦 ubot"],
+  ["feib", "遠東國際商業銀行", "遠東商銀 feib"],
+  ["yuantabank", "元大銀行", "元大 yuanta"],
+  ["sinopac", "永豐銀行", "永豐 sinopac"],
+  ["esun", "玉山銀行", "玉山 esun e.sun"],
+  ["kgibank", "凱基銀行", "凱基 kgi"],
+  ["dbs", "星展銀行（台灣）", "星展 dbs"],
+  ["taishin", "台新銀行", "台新 taishin richart"],
+  ["entie", "安泰銀行", "安泰 entie"],
+  ["ctbc", "中國信託銀行", "中信 中國信託 ctbc"],
+  ["nextbank", "將來銀行", "將來 next bank"],
+  ["linebank", "LINE Bank（連線商業銀行）", "line bank 連線"],
+  ["rakuten", "樂天國際商業銀行", "樂天 rakuten"],
+  ["eximbank", "中國輸出入銀行", "輸出入 exim"],
+  ["agribank", "全國農業金庫", "農業金庫 agribank"],
+  ["post", "郵局（中華郵政）", "郵局 中華郵政 post"],
+  ["farmers", "農會／漁會", "農會 漁會 信用部"],
+  ["creditunion", "信用合作社", "信合社 信用合作社"]
 ];
+/* 每家銀行一個原創幾何圖形標誌（inline SVG，24x24，金色描邊）。
+   母題取自山、水波、葉、菱形、拱門、太陽、橋、錢幣、盾牌等通用圖形，
+   各家組合不同以便區分；非各銀行商標。 */
+var BANK_MARKS = {
+  bot: '<path d="M12 3l7 9-7 9-7-9z"/><path d="M12 7.5L15.5 12 12 16.5 8.5 12z"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>',
+  landbank: '<path d="M3 15a9 9 0 0 1 18 0"/><path d="M3 15h18M6 19h12M9 15l-1.5 4M12 15v4M15 15l1.5 4"/>',
+  tcb: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',
+  firstbank: '<path d="M4 18L12 5l8 13"/><path d="M8.5 18L12 11.5 15.5 18"/>',
+  hncb: '<path d="M3 8c3-2.5 6-2.5 9 0s6 2.5 9 0"/><path d="M3 13c3-2.5 6-2.5 9 0s6 2.5 9 0"/><path d="M3 18c3-2.5 6-2.5 9 0s6 2.5 9 0"/>',
+  chb: '<path d="M3 16a9 7 0 0 1 18 0"/><path d="M3 16h18M6 16v4M12 13.5V20M18 16v4"/>',
+  scsb: '<path d="M15 3c-6 3 6 6 0 9s6 6 0 9"/><path d="M9 3c-6 3 6 6 0 9s6 6 0 9" opacity=".55"/>',
+  fubon: '<path d="M5 5h14v14H8v-9h8v6h-5"/>',
+  cathay: '<circle cx="12" cy="9" r="3.5"/><path d="M4 17c2.7-2 5.3-2 8 0s5.3 2 8 0M6 20.5c2-1.4 4-1.4 6 0s4 1.4 6 0"/>',
+  bok: '<path d="M12 4v11M12 5l6 8h-6M12 8L7.5 13H12"/><path d="M4 18c2.7-1.8 5.3-1.8 8 0s5.3 1.8 8 0"/>',
+  megabank: '<path d="M3 19L8.5 7l4 6 3-4.5L21 19z"/><circle cx="17.5" cy="5.5" r="1.6"/>',
+  citibank: '<path d="M4 19a8 8 0 0 1 16 0"/><path d="M7.5 19a4.5 4.5 0 0 1 9 0"/><path d="M3 19h18"/>',
+  obank: '<path d="M19.5 8.5A8 8 0 1 0 20 13"/><circle cx="19" cy="5" r="1.8"/>',
+  tbb: '<path d="M4 20h16M6 20V9M10 20V9M14 20V9M18 20V9M4 9l8-5 8 5z"/>',
+  sc: '<path d="M12 12m-2 0a2 2 0 1 1 2 2 4.5 4.5 0 1 1-4.5-4.5A7 7 0 1 1 19 12"/>',
+  tcbbank: '<path d="M4 20V11h4v9M8 20V6h5v14M13 20v-7h4v7M17 20V9h3v11"/><path d="M3 20h18"/>',
+  ktb: '<path d="M4 6h16M6 6v13M18 6v13M6 11h12M4 19h16"/>',
+  hsbc: '<path d="M12 3l8 9-8 9-8-9z"/><path d="M4 12h16M12 3v18"/>',
+  mizuho: '<path d="M12 21V9"/><path d="M12 9c-3 0-5-2-5.5-5C9.5 4 12 6 12 9zm0 0c3 0 5-2 5.5-5C14.5 4 12 6 12 9zm0 5c-3 0-5-2-5.5-5C9.5 9 12 11 12 14zm0 0c3 0 5-2 5.5-5C14.5 9 12 11 12 14z"/>',
+  boa: '<path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7z"/><path d="M5 20.5h14"/>',
+  bnp: '<circle cx="12" cy="7" r="3.2"/><circle cx="17" cy="12" r="3.2"/><circle cx="12" cy="17" r="3.2"/><circle cx="7" cy="12" r="3.2"/>',
+  bbl: '<path d="M12 18c-2-3-2-7 0-10 2 3 2 7 0 10z"/><path d="M12 18c-4-.5-7-3-8-7 4 0 7 2.5 8 7zm0 0c4-.5 7-3 8-7-4 0-7 2.5-8 7z"/><path d="M5 20.5h14"/>',
+  metrobank: '<path d="M3 9l9-5.5L21 9z"/><path d="M5.5 12v6M9.8 12v6M14.2 12v6M18.5 12v6M4 20.5h16"/>',
+  sbi: '<circle cx="12" cy="10" r="5"/><path d="M12 13v6M9.5 19h5"/>',
+  skbank: '<path d="M12 3l2 6.5L20.5 12 14 14l-2 7-2-7-6.5-2L10 9.5z"/>',
+  sunnybank: '<path d="M6 18a6 6 0 0 1 12 0"/><path d="M12 5V2.8M5.6 8.6L4 7M18.4 8.6L20 7M3 18h18M7 21h10"/>',
+  cota: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="15.5" r="4"/>',
+  bop: '<rect x="4" y="4" width="11" height="11"/><rect x="9" y="9" width="11" height="11"/>',
+  hwatai: '<circle cx="12" cy="12" r="3"/><path d="M12 4a8 8 0 0 1 8 8M20 12a8 8 0 0 1-8 8M12 20a8 8 0 0 1-8-8M4 12a8 8 0 0 1 8-8"/>',
+  taipeistar: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7l1.5 3.2 3.5.5-2.5 2.4.6 3.4-3.1-1.6-3.1 1.6.6-3.4L7 10.7l3.5-.5z"/>',
+  ubot: '<rect x="3" y="9" width="10" height="6" rx="3" transform="rotate(-30 8 12)"/><rect x="11" y="9" width="10" height="6" rx="3" transform="rotate(-30 16 12)"/>',
+  feib: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.8 2.3 2.8 14.7 0 17-2.8-2.3-2.8-14.7 0-17z"/>',
+  yuantabank: '<circle cx="12" cy="12" r="8.5"/><rect x="9" y="9" width="6" height="6"/>',
+  sinopac: '<path d="M4 19h4v-4h4v-4h4V7h4"/><path d="M16 4h4v4"/>',
+  esun: '<path d="M12 3c3.5 4.5 6 8 6 11a6 6 0 1 1-12 0c0-3 2.5-6.5 6-11z"/><path d="M9.5 14.5a2.8 2.8 0 0 0 2.5 3"/>',
+  kgibank: '<path d="M12 4L20 19H4z"/><path d="M8.5 13.5h7M10.2 9.8h3.6"/>',
+  dbs: '<circle cx="6" cy="17" r="1.6"/><circle cx="11" cy="9" r="1.6"/><circle cx="17" cy="13" r="1.6"/><circle cx="18" cy="5" r="1.6"/><path d="M7.2 15.8l2.6-5.2M12.5 10l3 2M16.6 11.5l1-4.8"/>',
+  taishin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a4.25 4.25 0 0 1 0 8.5 4.25 4.25 0 0 0 0 8.5"/>',
+  entie: '<path d="M12 3l7 2.5V11c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V5.5z"/><path d="M8.5 10.5h7M12 8v6"/>',
+  ctbc: '<rect x="5" y="5" width="14" height="14"/><rect x="8.5" y="8.5" width="7" height="7" transform="rotate(45 12 12)"/>',
+  nextbank: '<path d="M5 5l7 7-7 7M12 5l7 7-7 7"/>',
+  linebank: '<path d="M4 5h16v11H9l-5 4z"/><circle cx="8.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1" fill="currentColor" stroke="none"/>',
+  rakuten: '<circle cx="12" cy="13" r="5.5"/><path d="M4 19a10 10 0 0 1 16-9"/><circle cx="19.5" cy="6" r="1.6"/>',
+  eximbank: '<path d="M4 20h16M6 20l1.5-6h9L18 20"/><path d="M12 14V5M8.5 8.5L12 5l3.5 3.5"/>',
+  agribank: '<path d="M12 20v-7"/><path d="M12 13c0-3.5 2.5-5.5 7-5.5 0 4.5-2.5 7-7 5.5zm0-3c0-3-2.2-5-6.5-5 0 4 2.2 6.5 6.5 5z"/><path d="M4 20.5h16"/>',
+  post: '<rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M3.5 7.5L12 13l8.5-5.5"/>',
+  farmers: '<path d="M12 21V11"/><path d="M12 11c-2.5-.3-4-2-4.3-4.7C10.3 6.6 12 8.3 12 11zm0 0c2.5-.3 4-2 4.3-4.7C13.7 6.6 12 8.3 12 11zm0-4.5C10 6 9.3 4.2 9.6 2c2 .8 2.9 2.4 2.4 4.5zm0 0c2-.5 2.7-2.3 2.4-4.5-2 .8-2.9 2.4-2.4 4.5z"/>',
+  creditunion: '<circle cx="8.5" cy="9" r="3"/><circle cx="15.5" cy="9" r="3"/><path d="M3.5 19c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M10.5 19c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5"/>'
+};
+function bankMarkSVG(bankId) {
+  var body = BANK_MARKS[bankId] || BANK_MARKS.bot;
+  return '<svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    body + "</svg>";
+}
 function bankById(id) {
   return TAIWAN_BANKS.find(function (b) { return b[0] === id; }) || null;
 }
 function bankBadgeHTML(bank, small) {
   if (!bank) return "";
   return '<span class="bank-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
-    esc(bank[2]) + "</span>";
+    bankMarkSVG(bank[0]) + "</span>";
 }
-/* 帳戶徽章：選了銀行顯示金色字徽，否則顯示帳戶圖示 */
+/* 帳戶徽章：選了銀行顯示該銀行的原創圖形標誌，否則顯示帳戶圖示 */
 function accountBadgeHTML(account, small) {
   var bank = account && account.bank ? bankById(account.bank) : null;
   if (bank) return bankBadgeHTML(bank, small);
@@ -515,7 +574,7 @@ function renderBankSelector(filter) {
   list.innerHTML = "";
   var shown = 0;
   TAIWAN_BANKS.forEach(function (bank) {
-    var hay = (bank[1] + " " + bank[3]).toLowerCase();
+    var hay = (bank[1] + " " + bank[2]).toLowerCase();
     if (q && hay.indexOf(q) === -1) return;
     shown++;
     var btn = document.createElement("button");
