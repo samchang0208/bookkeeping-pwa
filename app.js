@@ -89,21 +89,27 @@ function categoryIcon(category, cls) { return icon(CATEGORY_ICONS[category] || "
 
 /* ---------- 帳戶圖示：依名稱自動推薦，使用者可自選 ---------- */
 var ACCOUNT_ICON_OPTIONS = [
-  ["landmark", "銀行"], ["wallet", "錢包"], ["cash", "現金"], ["card", "信用卡"],
-  ["smartphone", "手機支付"], ["chart", "證券"], ["piggy", "存錢筒"], ["safe", "保險箱"]
+  ["landmark", "銀行"], ["cash", "現金"], ["card", "信用卡"],
+  ["smartphone", "手機支付"], ["chart", "證券"]
 ];
+/* 舊版帳戶圖示（錢包/存錢筒/保險箱）與現金同性質，統一對應到現金 */
+var LEGACY_ACCOUNT_ICONS = { wallet: "cash", piggy: "cash", safe: "cash" };
 function recommendAccountIcon(name) {
   var n = String(name || "").toLowerCase();
   if (/信用卡|credit/.test(n)) return "card";
   if (/證券|股票|投資|securities|broker/.test(n)) return "chart";
   if (/line\s?pay|支付|悠遊|一卡通|pay/.test(n)) return "smartphone";
-  if (/現金|cash/.test(n)) return "cash";
+  if (/現金|錢包|存錢筒|保險箱|cash/.test(n)) return "cash";
   if (/銀行|郵局|農會|金庫|bank/.test(n)) return "landmark";
-  return "wallet";
+  return "cash";
+}
+function normalizeAccountIcon(iconName, name) {
+  if (iconName && LEGACY_ACCOUNT_ICONS[iconName]) return LEGACY_ACCOUNT_ICONS[iconName];
+  var valid = ACCOUNT_ICON_OPTIONS.some(function (opt) { return opt[0] === iconName; });
+  return valid ? iconName : recommendAccountIcon(name);
 }
 function accountIconName(account) {
-  if (account && account.icon && ICON_PATHS[account.icon]) return account.icon;
-  return recommendAccountIcon(account && account.name);
+  return normalizeAccountIcon(account && account.icon, account && account.name);
 }
 
 /* 台灣銀行清單：[id, 名稱, 搜尋關鍵字]。徽章圖形見 BANK_MARKS：
@@ -242,7 +248,7 @@ function normalizeAccounts(list) {
         id: a.id || uid(),
         name: a.name.trim(),
         initialBalance: Number(a.initialBalance) || 0,
-        icon: (a.icon && ICON_PATHS[a.icon]) ? a.icon : recommendAccountIcon(a.name),
+        icon: normalizeAccountIcon(a.icon, a.name),
         bank: (a.bank && bankById(a.bank)) ? a.bank : ""
       };
     });
@@ -653,8 +659,9 @@ function selectBank(bankId) {
   renderAccountIconGrid("landmark");
 }
 function renderAccountIconGrid(selected) {
-  if (selected) document.getElementById("a-icon").value = selected;
-  var current = document.getElementById("a-icon").value;
+  if (selected) document.getElementById("a-icon").value = normalizeAccountIcon(selected);
+  var current = normalizeAccountIcon(document.getElementById("a-icon").value);
+  document.getElementById("a-icon").value = current;
   var grid = document.getElementById("a-icon-grid");
   grid.innerHTML = "";
   ACCOUNT_ICON_OPTIONS.forEach(function (opt) {
@@ -678,7 +685,7 @@ function resetAccountForm() {
   document.getElementById("a-bank").value = "";
   document.getElementById("a-bank-search").value = "";
   accountIconManual = false;
-  renderAccountIconGrid("wallet");
+  renderAccountIconGrid("cash");
   document.getElementById("account-form-title").textContent = "新增帳戶";
   document.getElementById("a-submit").textContent = "新增帳戶";
   document.getElementById("a-cancel").hidden = true;
@@ -948,7 +955,7 @@ function initAccountForm() {
       feedback.textContent = "請填帳戶名稱和目前金額。";
       return;
     }
-    var iconName = document.getElementById("a-icon").value;
+    var iconName = normalizeAccountIcon(document.getElementById("a-icon").value, name);
     var bankId = iconName === "landmark" ? document.getElementById("a-bank").value : "";
     if (bankId && !bankById(bankId)) bankId = "";
     if (id) {
