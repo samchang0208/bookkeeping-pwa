@@ -64,6 +64,7 @@ var ICON_PATHS = {
   check: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
   plane: '<path d="M3 11l18-7-6 16-3.5-6.5z"/><path d="M11.5 13.5L21 4"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.1 0 3 6 1.6 6 4.2 0 1.2-1.3 2.1-3 2.1-1.3 0-2.5-.5-3.2-1.5"/>',
+  chevron: '<path d="M6 9.5l6 6 6-6"/>',
   scale: '<path d="M12 4v16M6 20h12"/><path d="M12 6H5m7 0h7"/><path d="M5 6l-2.5 6a3.8 3.8 0 0 0 5 0zM19 6l-2.5 6a3.8 3.8 0 0 0 5 0z"/>'
 };
 var CATEGORY_ICONS = {
@@ -662,25 +663,30 @@ function renderAssets() {
   document.getElementById("assets-list").innerHTML =
     state.accounts.map(function (a) { return accountRow(a, false); }).join("");
 }
+var expandedHoldingId = "";
 function holdingRow(h) {
   var st = holdingStats(h);
   var cls = st.pnl > 0 ? "income" : (st.pnl < 0 ? "expense" : "");
   var acct = h.accountId ? accountById(h.accountId) : null;
   var where = acct ? acct.name : (h.broker || "");
   var shares = Number(h.shares) || 0;
+  var expanded = expandedHoldingId === h.id;
   function cell(label, valueHTML, extraCls) {
     return '<div class="holding-field"><span class="holding-field-label">' + label + "</span>" +
       '<span class="holding-field-value' + (extraCls ? " " + extraCls : "") + '">' + valueHTML + "</span></div>";
   }
-  return '<li class="holding-item">' +
-    '<div class="holding-head"><span class="entry-icon"><span class="account-badge">' + icon("chart") + "</span></span>" +
-    '<div class="entry-main">' +
-    '<div class="entry-title"><span class="holding-code">' + esc(h.code || "—") + "</span> " + esc(h.name || "") + "</div>" +
-    '<div class="entry-sub">股票代碼 ' + esc(h.code || "—") + "・股票名稱 " + esc(h.name || "—") +
-    "・庫存股數 " + shares.toLocaleString("zh-TW") + " 股" + (where ? "・" + esc(where) : "") + "</div></div>" +
-    '<span class="entry-actions">' +
-    '<button data-holding-action="edit" data-id="' + h.id + '" title="編輯" aria-label="編輯持股">' + icon("pen") + "</button>" +
-    '<button data-holding-action="delete" data-id="' + h.id + '" title="刪除" aria-label="刪除持股">' + icon("trash") + "</button></span></div>" +
+  return '<li class="holding-item' + (expanded ? " is-expanded" : "") + '" data-holding-item="' + h.id + '">' +
+    '<button type="button" class="holding-summary" data-holding-toggle="' + h.id + '" aria-expanded="' + expanded + '" aria-label="展開或收合持股明細">' +
+    '<span class="entry-icon"><span class="account-badge">' + icon("chart") + "</span></span>" +
+    '<span class="holding-summary-main">' +
+    '<span class="entry-title"><span class="holding-code">' + esc(h.code || "—") + "</span> " + esc(h.name || "") + "</span>" +
+    '<span class="holding-summary-sub">現值 ' + fmt(st.value) + "</span></span>" +
+    '<span class="holding-summary-pnl ' + cls + '">' + fmtSigned(st.pnl) +
+    '<span class="holding-summary-pct">（' + fmtPct(st.pct) + "）</span></span>" +
+    '<span class="holding-chevron">' + icon("chevron") + "</span></button>" +
+    '<div class="holding-detail"><div class="holding-detail-inner">' +
+    '<div class="entry-sub holding-detail-sub">股票代碼 ' + esc(h.code || "—") + "・股票名稱 " + esc(h.name || "—") +
+    "・庫存股數 " + shares.toLocaleString("zh-TW") + " 股" + (where ? "・券商 " + esc(where) : "") + "</div>" +
     '<div class="holding-grid">' +
     cell("現價", fmtPrice(h.currentPrice)) +
     cell("現值", fmt(st.value)) +
@@ -688,7 +694,11 @@ function holdingRow(h) {
     cell("付出成本", fmt(st.cost)) +
     cell("損益試算", fmtSigned(st.pnl), cls) +
     cell("報酬率", fmtPct(st.pct), cls) +
-    "</div></li>";
+    "</div>" +
+    '<div class="holding-detail-actions"><span class="entry-actions">' +
+    '<button data-holding-action="edit" data-id="' + h.id + '" title="編輯" aria-label="編輯持股">' + icon("pen") + "編輯</button>" +
+    '<button data-holding-action="delete" data-id="' + h.id + '" title="刪除" aria-label="刪除持股">' + icon("trash") + "刪除</button>" +
+    "</span></div></div></div></li>";
 }
 
 /* 即時股價：先試證交所 MIS 即時行情（盤中最新成交）；該來源未開放跨來源讀取時，
@@ -849,7 +859,9 @@ function renderHoldings() {
     fmtPct(ht.cost > 0 ? ht.pnl / ht.cost * 100 : null) + "）</span>";
   pnlEl.className = ht.pnl > 0 ? "income" : (ht.pnl < 0 ? "expense" : "");
   document.getElementById("holdings-list").innerHTML =
-    (state.holdings || []).map(holdingRow).join("");
+    (state.holdings || []).slice().sort(function (a, b) {
+      return holdingStats(b).value - holdingStats(a).value;
+    }).map(holdingRow).join("");
   document.getElementById("holdings-empty").hidden = (state.holdings || []).length > 0;
 }
 function renderAccounts() {
@@ -1859,6 +1871,18 @@ function init() {
   document.getElementById("f-cancel").addEventListener("click", resetForm);
 
   document.body.addEventListener("click", function (ev) {
+    var htoggle = ev.target.closest("button[data-holding-toggle]");
+    if (htoggle) {
+      var tid = htoggle.dataset.holdingToggle;
+      expandedHoldingId = expandedHoldingId === tid ? "" : tid;
+      document.querySelectorAll(".holding-item").forEach(function (item) {
+        var open = item.dataset.holdingItem === expandedHoldingId;
+        item.classList.toggle("is-expanded", open);
+        var btn = item.querySelector("button[data-holding-toggle]");
+        if (btn) btn.setAttribute("aria-expanded", String(open));
+      });
+      return;
+    }
     var hbtn = ev.target.closest("button[data-holding-action]");
     if (hbtn) {
       if (hbtn.dataset.holdingAction === "edit") editHolding(hbtn.dataset.id);
@@ -1866,6 +1890,7 @@ function init() {
         var holding = (state.holdings || []).find(function (x) { return x.id === hbtn.dataset.id; });
         if (holding && confirm("刪除持股「" + [holding.code, holding.name].filter(Boolean).join(" ") + "」？")) {
           state.holdings = state.holdings.filter(function (x) { return x.id !== holding.id; });
+          if (expandedHoldingId === holding.id) expandedHoldingId = "";
           if (document.getElementById("h-id").value === holding.id) resetHoldingForm();
           saveState(); renderAll();
         }

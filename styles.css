@@ -434,9 +434,38 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
   .holdings-totals strong { font-size: 14px; }
 }
 .holdings-list li.holding-item {
-  display: block; padding: 12px 0;
+  display: block; padding: 0;
 }
-.holding-head { display: flex; align-items: flex-start; gap: 11px; }
+/* 多檔持股收合列（2026-12-23）：預設只顯示代碼/名稱/現值/損益，點按手風琴展開明細 */
+.holding-summary {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  min-height: 56px; padding: 8px 0; box-sizing: border-box;
+  border: none; background: none; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.holding-summary-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.holding-summary-main .entry-title { display: block; }
+.holding-summary-sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.holding-summary-pnl {
+  flex: none; text-align: right; font-size: 15px; font-weight: 600;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.holding-summary-pct { display: block; font-size: 12px; font-weight: 500; }
+.holding-chevron { flex: none; display: inline-flex; color: var(--gold); transition: transform .28s ease; }
+.holding-chevron .icon { width: 20px; height: 20px; }
+.holding-item.is-expanded .holding-chevron { transform: rotate(180deg); }
+.holding-detail { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.holding-item.is-expanded .holding-detail { grid-template-rows: 1fr; }
+.holding-detail-inner { overflow: hidden; min-height: 0; }
+.holding-detail-sub { margin: 2px 0 0 49px; }
+.holding-detail-actions { display: flex; justify-content: flex-end; margin: 4px 0 8px; }
+.holding-detail-actions .entry-actions button {
+  gap: 4px; padding: 6px 10px; font-size: 13px; color: var(--gold-bright);
+}
+@media (max-width: 430px) {
+  .holding-detail-sub { margin-left: 0; }
+  .holding-summary-pnl { font-size: 14px; }
+}
 .holding-code { color: var(--gold-bright); font-weight: 700; letter-spacing: .04em; }
 .holding-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px;

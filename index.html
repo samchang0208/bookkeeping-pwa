@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=38">
+<link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
 <header class="app-header">
@@ -230,7 +230,7 @@
         <button type="button" id="btn-refresh-prices" class="ghost">重新整理股價</button>
         <span id="holdings-price-status" class="hint" role="status"></span>
       </div>
-      <p class="hint">證券持股獨立放在這裡看：選完標的後填庫存股數與成本均價，現價依「重新整理股價」抓取的值為準，不可手動修改（盤中為最新成交，抓不到時改用證交所最近收盤；新增後尚未抓取前，暫以成本均價計算），現值會併入總財產；交割現金放銀行帳戶即可，不要再把持股現值填進帳戶金額。儲存後每檔會顯示代碼、名稱、現價、現值、成本均價、付出成本、損益試算與報酬率。</p>
+      <p class="hint">證券持股獨立放在這裡看：選完標的後填庫存股數與成本均價，現價依「重新整理股價」抓取的值為準，不可手動修改（盤中為最新成交，抓不到時改用證交所最近收盤；新增後尚未抓取前，暫以成本均價計算），現值會併入總財產；交割現金放銀行帳戶即可，不要再把持股現值填進帳戶金額。持股列表依現值由大到小排序，預設收合只顯示代碼、名稱、現值與損益，點任一檔展開現價、成本均價、付出成本、報酬率等完整明細（一次展開一檔）。</p>
       <div class="holdings-totals">
         <div><span class="label">現值總計</span><strong id="holdings-total-value">NT$0</strong></div>
         <div><span class="label">付出成本總計</span><strong id="holdings-total-cost">NT$0</strong></div>
@@ -315,6 +315,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>
