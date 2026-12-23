@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="記帳">
 <title>記帳 PWA</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=16">
-<link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=16">
+<link rel="manifest" href="manifest.webmanifest?v=17">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
+<link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -22,6 +22,22 @@
 <main id="app">
   <!-- 首頁 -->
   <section id="tab-home" class="tab-panel active">
+    <div class="card assets-card">
+      <h2 data-icon="wallet">我的財產</h2>
+      <div id="assets-empty">
+        <p class="hint assets-empty-text">記帳前先設定目前財產：每個帳戶現在有多少錢，之後記帳會自動加減。</p>
+        <button id="assets-setup-btn" class="primary" type="button">設定目前財產</button>
+      </div>
+      <div id="assets-content" hidden>
+        <div class="assets-total-row">
+          <span class="label">總財產</span>
+          <strong id="assets-total" class="assets-total">NT$0</strong>
+        </div>
+        <ul id="assets-list" class="account-list"></ul>
+        <button id="assets-manage-btn" class="ghost small-btn" type="button">管理帳戶</button>
+      </div>
+    </div>
+
     <div class="card summary-card">
       <div class="summary-row">
         <div><span class="label" data-icon="trending">收入</span><strong id="sum-income" class="income">0</strong></div>
@@ -69,6 +85,12 @@
         <div id="f-type-grid" class="segmented" role="group" aria-label="類型"></div>
         <div class="field-label">分類</div>
         <div id="f-category-grid" class="category-grid" role="group" aria-label="分類"></div>
+        <div id="f-account-field">
+          <div class="field-label">帳戶</div>
+          <div id="f-account-grid" class="chip-grid" role="group" aria-label="帳戶"></div>
+          <p id="f-account-hint" class="hint" hidden>尚未設定帳戶，可先到「設定」新增，餘額才會自動加減。</p>
+        </div>
+        <input type="hidden" id="f-account" value="">
         <div class="two-col">
           <label><span data-icon="calendar" class="label-icon"></span>日期
             <input id="f-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2026-12-19" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})" required>
@@ -147,6 +169,36 @@
 
   <!-- 設定 -->
   <section id="tab-settings" class="tab-panel">
+    <div class="card">
+      <h2 data-icon="wallet">我的帳戶</h2>
+      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。</p>
+      <div class="assets-total-row">
+        <span class="label">總財產</span>
+        <strong id="accounts-total" class="assets-total">NT$0</strong>
+      </div>
+      <ul id="accounts-list" class="account-list"></ul>
+      <p id="accounts-empty" class="hint">還沒有帳戶，在下方新增第一個吧。</p>
+      <form id="account-form">
+        <input type="hidden" id="a-id">
+        <div class="field-label" id="account-form-title">新增帳戶</div>
+        <div class="two-col account-form-cols">
+          <label>帳戶名稱
+            <input id="a-name" type="text" placeholder="例如：銀行帳戶" autocomplete="off" required>
+          </label>
+          <label>目前金額（NT$）
+            <input id="a-balance" type="number" inputmode="decimal" step="1" placeholder="0" required>
+          </label>
+        </div>
+        <div class="field-label">帳戶圖示</div>
+        <div id="a-icon-grid" class="category-grid account-icon-grid" role="group" aria-label="帳戶圖示"></div>
+        <input type="hidden" id="a-icon" value="wallet">
+        <div class="form-actions account-form-actions">
+          <button type="submit" class="primary" id="a-submit">新增帳戶</button>
+          <button type="button" id="a-cancel" class="ghost" hidden>取消編輯</button>
+        </div>
+        <p id="account-feedback" class="feedback" role="status"></p>
+      </form>
+    </div>
     <div class="card">
       <h2 data-icon="gear">個人設定</h2>
       <p class="hint">還款計畫用的金額，改成你自己的即可。</p>

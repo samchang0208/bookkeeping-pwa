@@ -24,6 +24,10 @@ var ICON_PATHS = {
   chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
   wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="15" r="1.1"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9.5h.01M18 14.5h.01"/>',
+  smartphone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+  piggy: '<path d="M5 11a7 6 0 0 1 13.4-1.6L20 8v4.5l-1.2 1A7 6 0 0 1 12 18c-3.9 0-7-3.1-7-7z"/><path d="M8 17.5V20M16 17.5V20"/><circle cx="15.5" cy="11" r=".6"/><path d="M10 5.5c1.2-.7 2.8-.7 4 0"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
@@ -83,6 +87,37 @@ function icon(name, cls) {
 }
 function categoryIcon(category, cls) { return icon(CATEGORY_ICONS[category] || "dots", cls); }
 
+/* ---------- 帳戶圖示：依名稱自動推薦，使用者可自選 ---------- */
+var ACCOUNT_ICON_OPTIONS = [
+  ["landmark", "銀行"], ["wallet", "錢包"], ["cash", "現金"], ["card", "信用卡"],
+  ["smartphone", "手機支付"], ["chart", "證券"], ["piggy", "存錢筒"], ["safe", "保險箱"]
+];
+function recommendAccountIcon(name) {
+  var n = String(name || "").toLowerCase();
+  if (/信用卡|credit/.test(n)) return "card";
+  if (/證券|股票|投資|securities|broker/.test(n)) return "chart";
+  if (/line\s?pay|支付|悠遊|一卡通|pay/.test(n)) return "smartphone";
+  if (/現金|cash/.test(n)) return "cash";
+  if (/銀行|郵局|農會|金庫|bank/.test(n)) return "landmark";
+  return "wallet";
+}
+function accountIconName(account) {
+  if (account && account.icon && ICON_PATHS[account.icon]) return account.icon;
+  return recommendAccountIcon(account && account.name);
+}
+function normalizeAccounts(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(function (a) { return a && typeof a.name === "string" && a.name.trim(); })
+    .map(function (a) {
+      return {
+        id: a.id || uid(),
+        name: a.name.trim(),
+        initialBalance: Number(a.initialBalance) || 0,
+        icon: (a.icon && ICON_PATHS[a.icon]) ? a.icon : recommendAccountIcon(a.name)
+      };
+    });
+}
+
 
 /* 關鍵字 → [type, category]，自然語言自動分類用（順序即優先序） */
 var KEYWORD_RULES = [
@@ -139,11 +174,15 @@ function loadState() {
       var parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.entries)) {
         parsed.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
+        parsed.accounts = normalizeAccounts(parsed.accounts);
+        if (!parsed.accounts.some(function (a) { return a.id === parsed.defaultAccountId; })) {
+          parsed.defaultAccountId = parsed.accounts.length ? parsed.accounts[0].id : "";
+        }
         return parsed;
       }
     }
   } catch (e) { /* 損壞則用預設 */ }
-  return { entries: [], settings: Object.assign({}, DEFAULT_SETTINGS) };
+  return { entries: [], accounts: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
 }
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -183,7 +222,36 @@ function sortedEntries(list) {
   });
 }
 
+function defaultAccountId() {
+  if (state.accounts.some(function (a) { return a.id === state.defaultAccountId; })) {
+    return state.defaultAccountId;
+  }
+  return state.accounts.length ? state.accounts[0].id : "";
+}
+function accountById(id) {
+  return state.accounts.find(function (a) { return a.id === id; }) || null;
+}
+/* 餘額影響：收入加、支出與轉移（錢離開帳戶）減、公司提撥不影響現金帳戶 */
+function entryAccountEffect(e) {
+  var amount = Number(e.amount) || 0;
+  if (e.type === "income") return amount;
+  if (e.type === "expense" || e.type === "transfer") return -amount;
+  return 0;
+}
+function accountBalance(account, entries) {
+  entries = entries || state.entries;
+  return (Number(account.initialBalance) || 0) + entries.reduce(function (acc, e) {
+    return acc + (e.accountId === account.id ? entryAccountEffect(e) : 0);
+  }, 0);
+}
+function totalAssets() {
+  return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0);
+}
+
 function addEntry(data) {
+  var accountId = data.accountId !== undefined ? data.accountId
+    : (data.type === "company" ? "" : defaultAccountId());
+  if (accountId && !accountById(accountId)) accountId = "";
   var entry = {
     id: uid(),
     date: data.date || todayStr(),
@@ -193,8 +261,10 @@ function addEntry(data) {
     note: data.note || "",
     necessity: data.necessity || "",
     tags: data.tags || [],
+    accountId: accountId,
     createdAt: Date.now()
   };
+  if (accountId) state.defaultAccountId = accountId;
   state.entries.push(entry);
   saveState();
   renderAll();
@@ -282,6 +352,8 @@ function entryListItem(e) {
   var sign = e.type === "income" ? "+" : (e.type === "expense" ? "−" : "");
   var cls = e.type === "income" ? "income" : (e.type === "expense" ? "expense" : "");
   var sub = [e.date, TYPE_LABELS[e.type] + "・" + e.category];
+  var acct = e.accountId ? accountById(e.accountId) : null;
+  if (acct) sub.push(acct.name);
   if (e.necessity) sub.push(e.necessity);
   if (e.tags && e.tags.length) sub.push(e.tags.join("、"));
   return '<li><span class="entry-icon">' + categoryIcon(e.category) + '</span><div class="entry-main">' +
@@ -294,7 +366,115 @@ function entryListItem(e) {
     "</span></li>";
 }
 
+function accountRow(a, withActions) {
+  var balance = accountBalance(a);
+  var sub = balance !== (Number(a.initialBalance) || 0)
+    ? '<div class="entry-sub">起始 ' + fmt(a.initialBalance) + "</div>" : "";
+  var actions = withActions
+    ? '<span class="entry-actions">' +
+      '<button data-account-action="edit" data-id="' + a.id + '" title="編輯" aria-label="編輯帳戶">' + icon("pen") + "</button>" +
+      '<button data-account-action="delete" data-id="' + a.id + '" title="刪除" aria-label="刪除帳戶">' + icon("trash") + "</button></span>"
+    : "";
+  return '<li><span class="entry-icon">' + icon(accountIconName(a)) + '</span>' +
+    '<div class="entry-main"><div class="entry-title">' + esc(a.name) + "</div>" + sub + "</div>" +
+    '<span class="entry-amount' + (balance < 0 ? " expense" : "") + '">' + fmt(balance) + "</span>" +
+    actions + "</li>";
+}
+function renderAssets() {
+  var has = state.accounts.length > 0;
+  document.getElementById("assets-empty").hidden = has;
+  document.getElementById("assets-content").hidden = !has;
+  document.getElementById("assets-total").textContent = fmt(totalAssets());
+  document.getElementById("assets-list").innerHTML =
+    state.accounts.map(function (a) { return accountRow(a, false); }).join("");
+}
+function renderAccounts() {
+  document.getElementById("accounts-total").textContent = fmt(totalAssets());
+  document.getElementById("accounts-list").innerHTML =
+    state.accounts.map(function (a) { return accountRow(a, true); }).join("");
+  document.getElementById("accounts-empty").hidden = state.accounts.length > 0;
+  renderAccountGrid();
+}
+/* 記一筆表單的帳戶選擇 chips */
+function renderAccountGrid(selected) {
+  var grid = document.getElementById("f-account-grid");
+  if (!grid) return;
+  if (selected === undefined) selected = document.getElementById("f-account").value;
+  if (selected && !accountById(selected)) selected = "";
+  if (!selected && state.accounts.length && !document.getElementById("f-id").value) {
+    selected = defaultAccountId();
+  }
+  document.getElementById("f-account").value = selected || "";
+  document.getElementById("f-account-hint").hidden = state.accounts.length > 0;
+  grid.innerHTML = "";
+  state.accounts.forEach(function (a) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip" + (a.id === selected ? " selected" : "");
+    btn.innerHTML = icon(accountIconName(a)) + "<span>" + esc(a.name) + "</span>";
+    btn.setAttribute("aria-pressed", a.id === selected ? "true" : "false");
+    btn.addEventListener("click", function () { renderAccountGrid(a.id); });
+    grid.appendChild(btn);
+  });
+  var none = document.createElement("button");
+  none.type = "button";
+  none.className = "chip" + (!selected ? " selected" : "");
+  none.innerHTML = icon("dots") + "<span>不指定</span>";
+  none.setAttribute("aria-pressed", !selected ? "true" : "false");
+  none.addEventListener("click", function () { renderAccountGrid(""); });
+  grid.appendChild(none);
+}
+function syncAccountFieldVisibility() {
+  var type = document.getElementById("f-type").value;
+  document.getElementById("f-account-field").hidden = type === "company";
+}
+/* 新增/編輯帳戶的圖示選擇器 */
+var accountIconManual = false;
+function renderAccountIconGrid(selected) {
+  if (selected) document.getElementById("a-icon").value = selected;
+  var current = document.getElementById("a-icon").value;
+  var grid = document.getElementById("a-icon-grid");
+  grid.innerHTML = "";
+  ACCOUNT_ICON_OPTIONS.forEach(function (opt) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cat-chip" + (opt[0] === current ? " selected" : "");
+    btn.innerHTML = icon(opt[0]) + "<span>" + opt[1] + "</span>";
+    btn.setAttribute("aria-pressed", opt[0] === current ? "true" : "false");
+    btn.addEventListener("click", function () {
+      accountIconManual = true;
+      renderAccountIconGrid(opt[0]);
+    });
+    grid.appendChild(btn);
+  });
+}
+function resetAccountForm() {
+  document.getElementById("account-form").reset();
+  document.getElementById("a-id").value = "";
+  accountIconManual = false;
+  renderAccountIconGrid("wallet");
+  document.getElementById("account-form-title").textContent = "新增帳戶";
+  document.getElementById("a-submit").textContent = "新增帳戶";
+  document.getElementById("a-cancel").hidden = true;
+}
+function editAccount(id) {
+  var a = accountById(id);
+  if (!a) return;
+  switchTab("settings");
+  document.getElementById("a-id").value = a.id;
+  document.getElementById("a-name").value = a.name;
+  /* 編輯欄位顯示目前餘額，存檔時反推起始金額，符合直覺 */
+  document.getElementById("a-balance").value = Math.round(accountBalance(a));
+  accountIconManual = true;
+  renderAccountIconGrid(accountIconName(a));
+  document.getElementById("account-form-title").textContent = "編輯帳戶";
+  document.getElementById("a-submit").textContent = "儲存修改";
+  document.getElementById("a-cancel").hidden = false;
+  document.getElementById("a-name").focus();
+}
+
 function renderHome() {
+  renderAssets();
   var ym = monthStr();
   var list = entriesInMonth(ym);
   var income = sum(list, "income"), expense = sum(list, "expense"), transfer = sum(list, "transfer");
@@ -394,7 +574,7 @@ function renderSettings() {
 }
 
 function renderAll() {
-  renderHome(); renderPlan(); renderReport();
+  renderHome(); renderPlan(); renderReport(); renderAccounts();
 }
 
 /* ---------- 表單與互動 ---------- */
@@ -411,6 +591,7 @@ function renderTypeGrid() {
       document.getElementById("f-type").value = type;
       renderTypeGrid();
       fillCategories(type);
+      syncAccountFieldVisibility();
     });
     grid.appendChild(btn);
   });
@@ -467,6 +648,8 @@ function resetForm() {
   document.getElementById("f-type").value = "expense";
   renderTypeGrid();
   fillCategories("expense");
+  renderAccountGrid(defaultAccountId());
+  syncAccountFieldVisibility();
   setNecessity("");
   document.getElementById("f-date").value = todayStr();
   setSelectedTags([]);
@@ -482,6 +665,8 @@ function editEntry(id) {
   document.getElementById("f-type").value = e.type;
   renderTypeGrid();
   fillCategories(e.type, e.category);
+  renderAccountGrid(e.accountId || "");
+  syncAccountFieldVisibility();
   document.getElementById("f-amount").value = e.amount;
   document.getElementById("f-date").value = e.date;
   document.getElementById("f-note").value = e.note || "";
@@ -494,6 +679,47 @@ function editEntry(id) {
 function switchTab(name) {
   document.querySelectorAll(".tab-panel").forEach(function (p) {
     p.classList.toggle("active", p.id === "tab-" + name);
+  });
+  ["assets-setup-btn", "assets-manage-btn"].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", function () {
+      switchTab("settings");
+      setTimeout(function () { document.getElementById("a-name").focus(); }, 50);
+    });
+  });
+  resetAccountForm();
+  document.getElementById("a-name").addEventListener("input", function (ev) {
+    if (!accountIconManual) renderAccountIconGrid(recommendAccountIcon(ev.target.value));
+  });
+  document.getElementById("a-cancel").addEventListener("click", resetAccountForm);
+  document.getElementById("account-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var id = document.getElementById("a-id").value;
+    var name = document.getElementById("a-name").value.trim();
+    var balance = Number(document.getElementById("a-balance").value);
+    var feedback = document.getElementById("account-feedback");
+    if (!name || isNaN(balance)) {
+      feedback.textContent = "請填帳戶名稱和目前金額。";
+      return;
+    }
+    var iconName = document.getElementById("a-icon").value;
+    if (id) {
+      var a = accountById(id);
+      if (a) {
+        var effects = accountBalance(a) - (Number(a.initialBalance) || 0);
+        a.name = name;
+        a.initialBalance = balance - effects;
+        a.icon = iconName;
+      }
+      feedback.textContent = "帳戶已更新：" + name + " " + fmt(balance);
+    } else {
+      var created = { id: uid(), name: name, initialBalance: balance, icon: iconName };
+      state.accounts.push(created);
+      if (!state.defaultAccountId) state.defaultAccountId = created.id;
+      feedback.textContent = "已新增帳戶：" + name + " " + fmt(balance);
+    }
+    saveState(); renderAll(); resetAccountForm();
+    showToast("總財產 " + fmt(totalAssets()));
   });
   document.querySelectorAll(".tab-bar button").forEach(function (b) {
     b.classList.toggle("active", b.dataset.tab === name);
@@ -541,8 +767,10 @@ function init() {
       return;
     }
     var entry = addEntry(parsed);
+    var acct = entry.accountId ? accountById(entry.accountId) : null;
     feedback.textContent = "已入帳：" + TYPE_LABELS[entry.type] + "・" + entry.category +
-      " " + fmt(entry.amount) + "（" + entry.note + "）";
+      " " + fmt(entry.amount) + "（" + entry.note + "）" +
+      (acct ? "，帳戶：" + acct.name + " 餘額 " + fmt(accountBalance(acct)) : "");
     input.value = "";
   }
 
@@ -569,13 +797,16 @@ function init() {
       date: normalizeDate(document.getElementById("f-date").value),
       note: document.getElementById("f-note").value.trim(),
       necessity: getNecessity(),
-      tags: selectedTags()
+      tags: selectedTags(),
+      accountId: document.getElementById("f-type").value === "company"
+        ? "" : document.getElementById("f-account").value
     };
     if (!(data.amount > 0)) {
       document.getElementById("form-feedback").textContent = "請先輸入金額。";
       document.getElementById("f-amount").focus();
       return;
     }
+    if (data.accountId) state.defaultAccountId = data.accountId;
     if (id) {
       var e = state.entries.find(function (x) { return x.id === id; });
       if (e) Object.assign(e, data);
@@ -590,6 +821,22 @@ function init() {
   document.getElementById("f-cancel").addEventListener("click", resetForm);
 
   document.body.addEventListener("click", function (ev) {
+    var abtn = ev.target.closest("button[data-account-action]");
+    if (abtn) {
+      if (abtn.dataset.accountAction === "edit") editAccount(abtn.dataset.id);
+      if (abtn.dataset.accountAction === "delete") {
+        var acct = accountById(abtn.dataset.id);
+        if (acct && confirm("刪除帳戶「" + acct.name + "」？紀錄會保留，只是不再計入財產。")) {
+          state.accounts = state.accounts.filter(function (a) { return a.id !== acct.id; });
+          if (state.defaultAccountId === acct.id) {
+            state.defaultAccountId = state.accounts.length ? state.accounts[0].id : "";
+          }
+          if (document.getElementById("a-id").value === acct.id) resetAccountForm();
+          saveState(); renderAll();
+        }
+      }
+      return;
+    }
     var btn = ev.target.closest("button[data-action]");
     if (!btn) return;
     if (btn.dataset.action === "edit") editEntry(btn.dataset.id);
@@ -619,8 +866,9 @@ function init() {
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var payload = {
-      app: "bookkeeping-pwa", version: 1, exportedAt: new Date().toISOString(),
-      settings: state.settings, entries: state.entries
+      app: "bookkeeping-pwa", version: 2, exportedAt: new Date().toISOString(),
+      settings: state.settings, entries: state.entries,
+      accounts: state.accounts, defaultAccountId: state.defaultAccountId
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
@@ -639,9 +887,13 @@ function init() {
       if (!data || !Array.isArray(data.entries)) throw new Error("格式不符");
       if (!confirm("匯入將覆蓋目前 " + state.entries.length + " 筆紀錄，確定？")) return;
       state.entries = data.entries;
+      state.accounts = normalizeAccounts(data.accounts);
+      state.defaultAccountId = state.accounts.some(function (a) { return a.id === data.defaultAccountId; })
+        ? data.defaultAccountId : (state.accounts.length ? state.accounts[0].id : "");
       state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
-      saveState(); renderSettings(); renderAll();
-      feedback.textContent = "已匯入 " + state.entries.length + " 筆紀錄。";
+      saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm();
+      feedback.textContent = "已匯入 " + state.entries.length + " 筆紀錄、" +
+        state.accounts.length + " 個帳戶。";
     }).catch(function () {
       feedback.textContent = "匯入失敗：檔案不是有效的備份 JSON。";
     });
@@ -650,8 +902,8 @@ function init() {
 
   document.getElementById("btn-clear").addEventListener("click", function () {
     if (!confirm("確定清除全部紀錄與設定？此動作無法復原。")) return;
-    state = { entries: [], settings: Object.assign({}, DEFAULT_SETTINGS) };
-    saveState(); renderSettings(); renderAll(); resetForm();
+    state = { entries: [], accounts: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+    saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm();
   });
 
   renderSettings();
