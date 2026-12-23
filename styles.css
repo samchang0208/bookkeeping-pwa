@@ -425,3 +425,11 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
   width: 92px; min-height: 36px; padding: 5px 8px;
   font-size: 14px; text-align: right;
 }
+
+/* 持股標的搜尋下拉（2026-12-23） */
+.security-list { margin: -4px 0 12px; }
+.security-option { min-height: 48px; }
+.security-code {
+  flex: none; min-width: 64px; color: var(--gold-bright);
+  font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .04em;
+}
