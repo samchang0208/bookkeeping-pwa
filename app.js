@@ -98,7 +98,7 @@ function recommendAccountIcon(name) {
   var n = String(name || "").toLowerCase();
   if (/信用卡|credit/.test(n)) return "card";
   if (/證券|股票|投資|securities|broker/.test(n)) return "chart";
-  if (/line\s?pay|支付|悠遊|一卡通|pay/.test(n)) return "smartphone";
+  if (/line\s?pay|街口|全支付|ipass|悠遊|一卡通|icash|全盈|拍錢包|橘子支付|簡單付|歐付寶|台灣pay|px\s?pay|famipay|open錢包|hami|friday|玉山wallet|中信錢包|愛金卡|支付|pay/.test(n)) return "smartphone";
   if (/現金|錢包|存錢筒|保險箱|cash/.test(n)) return "cash";
   if (/銀行|郵局|農會|金庫|bank/.test(n)) return "landmark";
   return "cash";
@@ -231,13 +231,97 @@ function bankBadgeHTML(bank, small) {
   return '<span class="bank-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
     bankMarkSVG(bank[0]) + "</span>";
 }
-/* 帳戶徽章：選了銀行顯示該銀行網銀圖示形狀的黑金標誌，否則顯示帳戶圖示 */
+/* 帳戶徽章：選了銀行/行動支付顯示其 App 圖示形狀的黑金標誌，否則顯示帳戶圖示 */
 function accountBadgeHTML(account, small) {
   var bank = account && account.bank ? bankById(account.bank) : null;
   if (bank) return bankBadgeHTML(bank, small);
+  var pay = account && account.pay ? payById(account.pay) : null;
+  if (pay) return payBadgeHTML(pay, small);
   /* 一般帳戶圖示也包進與銀行徽章同尺寸的圓框，各帳戶 icon 大小統一 */
   return '<span class="account-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
     icon(accountIconName(account)) + "</span>";
+}
+
+/* 台灣行動支付清單：[id, 名稱, 搜尋關鍵字]。徽章圖形見 PAY_MARKS：
+   依各家 App 圖示的徽記形狀以黑金線條重繪，不嵌入商標圖檔，離線可用。
+   2026 年金管會電子支付排名前段（街口、全支付、iPASS MONEY、LINE Pay、
+   悠遊付、玉山Wallet、全盈+PAY、icash Pay 等）與常見錢包皆納入；
+   Apple/Google/Samsung Pay 為信用卡感應、無儲值餘額，不列入帳戶。 */
+var TAIWAN_PAY_PROVIDERS = [
+  ["linepay", "LINE Pay", "line 連加 linepaymoney"],
+  ["jkopay", "街口支付", "街口 jko jkopay"],
+  ["pxpayplus", "全支付", "全支付 全聯 pxpayplus"],
+  ["ipassmoney", "iPASS MONEY", "ipass money ipassmoney"],
+  ["easywallet", "悠遊付", "悠遊付 easywallet"],
+  ["icashpay", "icash Pay", "icashpay"],
+  ["pluspay", "全盈+PAY", "全盈 plus 全盈pay"],
+  ["esunwallet", "玉山Wallet", "玉山 wallet esun"],
+  ["piwallet", "Pi 拍錢包", "pi 拍錢包 piwallet"],
+  ["gamapay", "橘子支付", "橘子 gamapay"],
+  ["ezpay", "簡單付", "簡單付 ezpay"],
+  ["opay", "歐付寶", "歐付寶 opay"],
+  ["taiwanpay", "台灣Pay", "台灣pay taiwan twqr"],
+  ["pxpay", "PX Pay", "px 全聯 pxpay"],
+  ["famipay", "FamiPay", "famipay 全家 myfamipay"],
+  ["openwallet", "OPEN錢包", "open 錢包 7-eleven 統一超商"],
+  ["hamipay", "Hami Pay", "hami 中華電信"],
+  ["fridaywallet", "friDay錢包", "friday 錢包 遠傳"],
+  ["ctbcwallet", "中信錢包", "中信 錢包 ctbc"],
+  ["easycard", "悠遊卡", "悠遊卡 easycard"],
+  ["ipasscard", "一卡通", "一卡通 ipass"],
+  ["icashcard", "愛金卡 icash", "愛金卡 icash"]
+];
+/* 每家支付一個圖形標誌（inline SVG，24x24，金色描邊）：形狀依各家
+   App 圖示徽記輪廓（對話泡泡、加號、橘子、笑臉弧、錢包、卡片等）
+   黑金手繪重製，不用原廠圖檔、無文字。 */
+var PAY_MARKS = {
+  linepay: '<path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h10a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 17 17h-6.5L6 20.8v-3.8A2.5 2.5 0 0 1 4.5 14.5z"/><circle cx="8.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1" fill="currentColor" stroke="none"/>',
+  jkopay: '<path d="M15.5 3.5v10a5.5 5.5 0 0 1-11 0"/><path d="M4.5 8.5h7M15.5 3.5h4M8 20.5h8"/><circle cx="19" cy="8.5" r="1.1" fill="currentColor" stroke="none"/>',
+  pxpayplus: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8v8M8 12h8"/>',
+  ipassmoney: '<path d="M4 16.5c4.5.5 8.5-1 11.5-4.5 1.8-2.1 3-4.8 3.5-8-3 .8-5.5 2.3-7.5 4.5C9.3 11 6.8 13.8 4 16.5z"/><circle cx="7" cy="7" r="1.4"/><path d="M4 20c3.5-1 7-1 10.5 0"/>',
+  easywallet: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M17.8 3.8v3.4h-3.4"/><circle cx="12" cy="12" r="2.2"/>',
+  icashpay: '<circle cx="12" cy="12" r="8.7"/><circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none"/><path d="M7.5 13.8a6 6 0 0 0 9 0"/>',
+  pluspay: '<path d="M20 9.5A8.7 8.7 0 1 0 20 14.5"/><path d="M12 8.5v7M8.5 12h7"/>',
+  esunwallet: '<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M8.5 15.5l2.8-4.5 2 2.8 1.7-2 1.5 3.7z"/><path d="M10.8 18.5h2.4"/>',
+  piwallet: '<path d="M4.5 7h15M8 7c0 4.5-.8 8.5-2.8 12M16 7c0 4.5.8 8.5 2.8 12M8 7v5M16 7v5"/>',
+  gamapay: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 6c0-1.8 1.2-3 3-3.2.2 1.8-1 3-3 3.2zM12 6V4.5"/><circle cx="9.5" cy="12.5" r=".9" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12.5" r=".9" fill="currentColor" stroke="none"/><path d="M9.8 15.8a3.4 3.4 0 0 0 4.4 0"/>',
+  ezpay: '<path d="M19 8.5A8 8 0 1 0 19.5 14"/><path d="M5.5 12.5h13"/><path d="M9 16.5l2.2 2.2L16 14"/>',
+  opay: '<circle cx="11" cy="12" r="7.5"/><path d="M15.5 7.5L20 3.5M20 3.5h-4M20 3.5v4"/>',
+  taiwanpay: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8.5" y="8.5" width="7" height="7"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
+  pxpay: '<path d="M5 8.5h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M8.5 8.5a3.5 3.5 0 0 1 7 0"/><path d="M9.5 13.5h5M12 11v5"/>',
+  famipay: '<path d="M4 11l8-6.5L20 11"/><path d="M6.5 9.5V20h11V9.5"/><path d="M10 20v-5.5h4V20M10 14.5h4"/>',
+  openwallet: '<path d="M18.5 6.5A8.5 8.5 0 1 0 18.5 17.5"/><path d="M18.5 6.5L21 4M18.5 17.5L21 20"/><circle cx="11.5" cy="12" r="2.4"/>',
+  hamipay: '<path d="M6 4v16M18 4v16M6 12h12"/><circle cx="12" cy="12" r="2.6"/><path d="M3.5 20h17"/>',
+  fridaywallet: '<path d="M5.5 8h13l-1 12h-11z"/><path d="M9 8a3 3 0 0 1 6 0"/><circle cx="9.8" cy="13" r=".9" fill="currentColor" stroke="none"/><circle cx="14.2" cy="13" r=".9" fill="currentColor" stroke="none"/><path d="M9.8 16a3.2 3.2 0 0 0 4.4 0"/>',
+  ctbcwallet: '<rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10h17"/><circle cx="9.5" cy="14.8" r="1.5"/><path d="M13.2 14.8a1.5 1.5 0 0 0 3 0"/>',
+  easycard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6.5 15c2-2.5 4-2.5 6 0s4 2.5 5.5.5M6.5 11.5c2-2.5 4-2.5 6 0"/>',
+  ipasscard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 15.5c3.5.3 6.5-1.2 9-4.2 1.4-1.7 2.3-3.6 2.7-5.8-2.2.7-4 1.9-5.5 3.6-1.7 2-3.7 4.2-6.2 6.4z"/>',
+  icashcard: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="10.8" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="10.8" r=".9" fill="currentColor" stroke="none"/><path d="M8.5 13.8a4.8 4.8 0 0 0 7 0"/>'
+};
+function payMarkSVG(payId) {
+  var body = PAY_MARKS[payId] || PAY_MARKS.linepay;
+  return '<svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    body + "</svg>";
+}
+function payById(id) {
+  return TAIWAN_PAY_PROVIDERS.find(function (b) { return b[0] === id; }) || null;
+}
+function payBadgeHTML(pay, small) {
+  if (!pay) return "";
+  return '<span class="bank-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
+    payMarkSVG(pay[0]) + "</span>";
+}
+/* 依帳戶名稱比對行動支付業者（名稱開頭或包含業者名/關鍵字） */
+function payByName(name) {
+  var n = String(name || "").trim().toLowerCase();
+  if (!n || /銀行|郵局|bank/.test(n)) return null;
+  return TAIWAN_PAY_PROVIDERS.find(function (b) {
+    if (n.indexOf(b[1].toLowerCase()) === 0) return true;
+    return b[2].split(" ").some(function (k) {
+      return (k.length >= 3 || /[^\x00-\x7F]/.test(k)) && n.indexOf(k.toLowerCase()) !== -1;
+    });
+  }) || null;
 }
 
 function normalizeAccounts(list) {
@@ -249,7 +333,8 @@ function normalizeAccounts(list) {
         name: a.name.trim(),
         initialBalance: Number(a.initialBalance) || 0,
         icon: normalizeAccountIcon(a.icon, a.name),
-        bank: (a.bank && bankById(a.bank)) ? a.bank : ""
+        bank: (a.bank && bankById(a.bank)) ? a.bank : "",
+        pay: (a.pay && payById(a.pay)) ? a.pay : ""
       };
     });
 }
@@ -658,6 +743,49 @@ function selectBank(bankId) {
   }
   renderAccountIconGrid("landmark");
 }
+function syncPayFieldVisibility() {
+  var isPay = document.getElementById("a-icon").value === "smartphone";
+  document.getElementById("a-pay-field").hidden = !isPay;
+  if (isPay) renderPaySelector(document.getElementById("a-pay-search").value);
+}
+function renderPaySelector(filter) {
+  var q = String(filter || "").trim().toLowerCase();
+  var selected = document.getElementById("a-pay").value;
+  var list = document.getElementById("a-pay-list");
+  list.innerHTML = "";
+  var shown = 0;
+  TAIWAN_PAY_PROVIDERS.forEach(function (pay) {
+    var hay = (pay[1] + " " + pay[2]).toLowerCase();
+    if (q && hay.indexOf(q) === -1) return;
+    shown++;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bank-option" + (pay[0] === selected ? " selected" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", pay[0] === selected ? "true" : "false");
+    btn.innerHTML = payBadgeHTML(pay) + "<span>" + esc(pay[1]) + "</span>";
+    btn.addEventListener("click", function () { selectPay(pay[0]); });
+    list.appendChild(btn);
+  });
+  document.getElementById("a-pay-empty").hidden = shown > 0;
+}
+function selectPay(payId) {
+  var pay = payById(payId);
+  if (!pay) return;
+  var prev = payById(document.getElementById("a-pay").value);
+  document.getElementById("a-pay").value = payId;
+  accountIconManual = true;
+  document.getElementById("a-icon").value = "smartphone";
+  /* 名稱自動帶入業者名；已有自訂後綴（如「LINE Pay-日常」）換業者時保留後綴 */
+  var nameInput = document.getElementById("a-name");
+  var current = nameInput.value.trim();
+  if (!current || TAIWAN_PAY_PROVIDERS.some(function (b) { return b[1] === current; })) {
+    nameInput.value = pay[1];
+  } else if (prev && current.indexOf(prev[1]) === 0) {
+    nameInput.value = pay[1] + current.slice(prev[1].length);
+  }
+  renderAccountIconGrid("smartphone");
+}
 function renderAccountIconGrid(selected) {
   if (selected) document.getElementById("a-icon").value = normalizeAccountIcon(selected);
   var current = normalizeAccountIcon(document.getElementById("a-icon").value);
@@ -673,17 +801,21 @@ function renderAccountIconGrid(selected) {
     btn.addEventListener("click", function () {
       accountIconManual = true;
       if (opt[0] !== "landmark") document.getElementById("a-bank").value = "";
+      if (opt[0] !== "smartphone") document.getElementById("a-pay").value = "";
       renderAccountIconGrid(opt[0]);
     });
     grid.appendChild(btn);
   });
   syncBankFieldVisibility();
+  syncPayFieldVisibility();
 }
 function resetAccountForm() {
   document.getElementById("account-form").reset();
   document.getElementById("a-id").value = "";
   document.getElementById("a-bank").value = "";
   document.getElementById("a-bank-search").value = "";
+  document.getElementById("a-pay").value = "";
+  document.getElementById("a-pay-search").value = "";
   accountIconManual = false;
   renderAccountIconGrid("cash");
   document.getElementById("account-form-title").textContent = "新增帳戶";
@@ -701,7 +833,9 @@ function editAccount(id) {
   accountIconManual = true;
   document.getElementById("a-bank").value = (a.bank && bankById(a.bank)) ? a.bank : "";
   document.getElementById("a-bank-search").value = "";
-  renderAccountIconGrid(a.bank ? "landmark" : accountIconName(a));
+  document.getElementById("a-pay").value = (a.pay && payById(a.pay)) ? a.pay : "";
+  document.getElementById("a-pay-search").value = "";
+  renderAccountIconGrid(a.bank ? "landmark" : (a.pay ? "smartphone" : accountIconName(a)));
   document.getElementById("account-form-title").textContent = "編輯帳戶";
   document.getElementById("a-submit").textContent = "儲存修改";
   document.getElementById("a-cancel").hidden = false;
@@ -939,11 +1073,17 @@ function initAccountForm() {
   }
   resetAccountForm();
   document.getElementById("a-name").addEventListener("input", function (ev) {
-    if (!accountIconManual) renderAccountIconGrid(recommendAccountIcon(ev.target.value));
+    if (accountIconManual) return;
+    var pay = payByName(ev.target.value);
+    document.getElementById("a-pay").value = pay ? pay[0] : "";
+    renderAccountIconGrid(recommendAccountIcon(ev.target.value));
   });
   document.getElementById("a-cancel").addEventListener("click", resetAccountForm);
   document.getElementById("a-bank-search").addEventListener("input", function (ev) {
     renderBankSelector(ev.target.value);
+  });
+  document.getElementById("a-pay-search").addEventListener("input", function (ev) {
+    renderPaySelector(ev.target.value);
   });
   document.getElementById("account-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -958,6 +1098,8 @@ function initAccountForm() {
     var iconName = normalizeAccountIcon(document.getElementById("a-icon").value, name);
     var bankId = iconName === "landmark" ? document.getElementById("a-bank").value : "";
     if (bankId && !bankById(bankId)) bankId = "";
+    var payId = iconName === "smartphone" ? document.getElementById("a-pay").value : "";
+    if (payId && !payById(payId)) payId = "";
     if (id) {
       var a = accountById(id);
       if (a) {
@@ -966,10 +1108,11 @@ function initAccountForm() {
         a.initialBalance = balance - effects;
         a.icon = iconName;
         a.bank = bankId;
+        a.pay = payId;
       }
       feedback.textContent = "帳戶已更新：" + name + " " + fmt(balance);
     } else {
-      var created = { id: uid(), name: name, initialBalance: balance, icon: iconName, bank: bankId };
+      var created = { id: uid(), name: name, initialBalance: balance, icon: iconName, bank: bankId, pay: payId };
       state.accounts.push(created);
       if (!state.defaultAccountId) state.defaultAccountId = created.id;
       feedback.textContent = "已新增帳戶：" + name + " " + fmt(balance);

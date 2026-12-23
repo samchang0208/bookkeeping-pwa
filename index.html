@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
 <header class="app-header">
@@ -206,6 +206,13 @@
           <p id="a-bank-empty" class="hint" hidden>找不到符合的銀行，換個關鍵字試試。</p>
         </div>
         <input type="hidden" id="a-bank" value="">
+        <div id="a-pay-field" hidden>
+          <div class="field-label">選擇行動支付</div>
+          <input id="a-pay-search" type="search" placeholder="搜尋支付，例如：LINE Pay、全支付、街口" autocomplete="off">
+          <div id="a-pay-list" class="bank-list" role="listbox" aria-label="行動支付"></div>
+          <p id="a-pay-empty" class="hint" hidden>找不到符合的支付，換個關鍵字試試。</p>
+        </div>
+        <input type="hidden" id="a-pay" value="">
         <div class="form-actions account-form-actions">
           <button type="submit" class="primary" id="a-submit">新增帳戶</button>
           <button type="button" id="a-cancel" class="ghost" hidden>取消編輯</button>
@@ -260,6 +267,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
