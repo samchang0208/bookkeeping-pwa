@@ -1,6 +1,6 @@
 "use strict";
 /* 離線快取：相對路徑，GitHub Pages 子路徑也能用。改版時 bump CACHE 名稱。 */
-var CACHE = "bookkeeping-pwa-v39";
+var CACHE = "bookkeeping-pwa-v40";
 var ASSETS = [
   ".",
   "index.html",

@@ -666,7 +666,7 @@ function renderAssets() {
 var expandedHoldingId = "";
 function holdingRow(h) {
   var st = holdingStats(h);
-  var cls = st.pnl > 0 ? "income" : (st.pnl < 0 ? "expense" : "");
+  var cls = st.pnl > 0 ? "pnl-up" : (st.pnl < 0 ? "pnl-down" : "");
   var acct = h.accountId ? accountById(h.accountId) : null;
   var where = acct ? acct.name : (h.broker || "");
   var shares = Number(h.shares) || 0;
@@ -857,7 +857,7 @@ function renderHoldings() {
   var pnlEl = document.getElementById("holdings-total-pnl");
   pnlEl.innerHTML = "<span>" + fmtSigned(ht.pnl) + '</span> <span class="holdings-total-pct">（' +
     fmtPct(ht.cost > 0 ? ht.pnl / ht.cost * 100 : null) + "）</span>";
-  pnlEl.className = ht.pnl > 0 ? "income" : (ht.pnl < 0 ? "expense" : "");
+  pnlEl.className = ht.pnl > 0 ? "pnl-up" : (ht.pnl < 0 ? "pnl-down" : "");
   document.getElementById("holdings-list").innerHTML =
     (state.holdings || []).slice().sort(function (a, b) {
       return holdingStats(b).value - holdingStats(a).value;

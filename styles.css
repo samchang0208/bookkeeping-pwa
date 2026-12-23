@@ -12,6 +12,8 @@
   --income: #8fc1a0;
   --expense: #d99a8c;
   --danger: #d98c8c;
+  --pnl-up: #f87171;   /* 台股慣例：損益正數紅 */
+  --pnl-down: #4ade80; /* 台股慣例：損益負數綠 */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -74,6 +76,9 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 12px; }
 .summary-row strong { font-size: 18px; font-weight: 600; letter-spacing: .02em; }
 .income { color: var(--income); }
 .expense { color: var(--expense); }
+/* 持股損益/報酬率專用（台股紅漲綠跌），與收入/支出顏色分開 */
+.pnl-up { color: var(--pnl-up); }
+.pnl-down { color: var(--pnl-down); }
 .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; line-height: 1.6; }
 .feedback { min-height: 1.2em; font-size: 14px; color: var(--gold-bright); margin: 8px 0 0; }
 
