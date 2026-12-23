@@ -1,4 +1,4 @@
-# Aurum Ledger（開源記帳 PWA）
+# FinBook（開源記帳 PWA）
 
 一個免安裝、免伺服器的記帳 Progressive Web App，設計給 iPhone「加入主畫面」使用。
 純 HTML/CSS/JavaScript、零相依套件、無 build step，GitHub Pages 直接就能 host。
