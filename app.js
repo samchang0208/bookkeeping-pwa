@@ -107,7 +107,7 @@ function accountIconName(account) {
 }
 
 /* 台灣銀行清單：[id, 名稱, 搜尋關鍵字]。徽章圖形見 BANK_MARKS：
-   原創幾何圖形標誌（黑金線條風），不使用各銀行商標圖檔、不用文字，離線可用。 */
+   依各家網銀 App 圖示的徽記形狀以黑金線條重繪，不嵌入商標圖檔，離線可用。 */
 var TAIWAN_BANKS = [
   ["bot", "臺灣銀行", "台灣銀行 台銀 bot"],
   ["landbank", "土地銀行", "土銀 land bank"],
@@ -158,58 +158,58 @@ var TAIWAN_BANKS = [
   ["farmers", "農會／漁會", "農會 漁會 信用部"],
   ["creditunion", "信用合作社", "信合社 信用合作社"]
 ];
-/* 每家銀行一個原創圖形標誌（inline SVG，24x24，金色描邊）：
-   形狀語言呼應各家常見的標誌母題（山峰、大樹、六角形、弧形、錢幣、
-   飛鳥等通用圖形），以黑金線條重新繪製，非描摹各銀行商標圖檔、不用文字。 */
+/* 每家銀行一個圖形標誌（inline SVG，24x24，金色描邊）：
+   形狀依各家網銀 App 圖示的徽記輪廓（鯨魚、C 環抱方塊、山稜、大樹、
+   六角形、貓頭鷹、飛鴿等），只保留黑金配色手繪重製，不用原廠圖檔。 */
 var BANK_MARKS = {
-  bot: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.8"/><path d="M12 8.2L14.6 12 12 15.8 9.4 12z"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/>',
-  landbank: '<circle cx="12" cy="7" r="2.2"/><path d="M3 14a9 6.5 0 0 1 18 0"/><path d="M3 14h18M5.5 18.5h13M8 14l-1.8 4.5M12 14v4.5M16 14l1.8 4.5"/>',
-  tcb: '<circle cx="8.8" cy="12" r="5.8"/><circle cx="15.2" cy="12" r="5.8"/><path d="M12 9.2L13.8 12 12 14.8 10.2 12z"/>',
-  firstbank: '<path d="M12 3l5.5 7H14v8h-4v-8H6.5z"/><path d="M5 21h14"/>',
-  hncb: '<circle cx="12" cy="6.8" r="3"/><circle cx="16.9" cy="10.4" r="3"/><circle cx="15" cy="16.2" r="3"/><circle cx="9" cy="16.2" r="3"/><circle cx="7.1" cy="10.4" r="3"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
-  chb: '<circle cx="12" cy="6.5" r="2"/><path d="M3 17a9 7.5 0 0 1 18 0"/><path d="M3 17h18M6.5 17v3.5M12 14.8v5.7M17.5 17v3.5"/>',
-  scsb: '<path d="M15.5 3c-6.5 3 6.5 6 0 9s6.5 6 0 9"/><path d="M8.5 3c-6.5 3 6.5 6 0 9s6.5 6 0 9" opacity=".5"/>',
-  fubon: '<path d="M5 5h14v14H8.5V9.5h7v6h-4"/>',
-  cathay: '<path d="M12 13V21M12 16l-3.5-3M12 15l3.5-3.5"/><path d="M7 11a4 4 0 0 1 1-7.8A5 5 0 0 1 17.5 5 4.2 4.2 0 0 1 17 11.5c-3.4 1.6-6.6 1.4-10-.5z"/><path d="M6 21h12"/>',
-  bok: '<path d="M12 3v12M12 4.5l6.5 8H12M12 7.5L7 12.5h5"/><path d="M4.5 16.5h15l-2 3h-11z"/><path d="M4 21.5c2.7-1.6 5.3-1.6 8 0s5.3 1.6 8 0"/>',
-  megabank: '<path d="M2.5 19L7.5 5.5 12 13.5l4.5-8L21.5 19"/><path d="M2.5 19h19"/>',
-  citibank: '<path d="M3 14.5a9.5 9.5 0 0 1 19 0"/><path d="M6.5 14.5a5.5 5.5 0 0 1 11 0"/><path d="M3 19h18"/>',
-  obank: '<path d="M18.8 7.2A8.2 8.2 0 1 0 20.2 13.5"/><circle cx="18.6" cy="4.8" r="1.9"/>',
-  tbb: '<path d="M3.5 8.5L12 3.5l8.5 5z"/><path d="M6 11v7M10 11v7M14 11v7M18 11v7M4 20.5h16"/>',
-  sc: '<ellipse cx="9" cy="12" rx="5.5" ry="7" transform="rotate(-35 9 12)"/><ellipse cx="15" cy="12" rx="5.5" ry="7" transform="rotate(35 15 12)"/>',
-  tcbbank: '<path d="M4 20V11h4v9M8 20V5.5h5V20M13 20v-7.5h4V20M17 20V9h3v11"/><path d="M3 20h18"/><circle cx="10.5" cy="9" r="0.9" fill="currentColor" stroke="none"/>',
-  ktb: '<path d="M4 20V7h3V4.5h3V7h4V4.5h3V7h3v13"/><path d="M9.5 20v-4.5a2.5 2.5 0 0 1 5 0V20M3 20h18"/>',
-  hsbc: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 3v18M4.2 7.5L19.8 16.5M19.8 7.5L4.2 16.5"/>',
-  mizuho: '<path d="M12 21V10"/><path d="M12 10c-3.2 0-5.2-2.2-5.7-5.5C9.7 4.8 12 6.8 12 10zm0 0c3.2 0 5.2-2.2 5.7-5.5C14.3 4.8 12 6.8 12 10zm0 5.5c-3.2 0-5.2-2.2-5.7-5.5C9.7 10.3 12 12.3 12 15.5zm0 0c3.2 0 5.2-2.2 5.7-5.5C14.3 10.3 12 12.3 12 15.5z"/>',
-  boa: '<path d="M5 3v18"/><path d="M5 4.5c4-2 7 1.5 11 0v4c-4 1.5-7-2-11 0z"/><path d="M5 11c4-2 7 1.5 11 0v4c-4 1.5-7-2-11 0z"/><path d="M5 17.5c4-2 7 1.5 11 0"/>',
-  bnp: '<path d="M8 4l.9 2.6L11.5 7.5 8.9 8.4 8 11l-.9-2.6L4.5 7.5l2.6-.9z"/><path d="M16 4l.9 2.6 2.6.9-2.6.9L16 11l-.9-2.6-2.6-.9 2.6-.9z"/><path d="M8 13l.9 2.6 2.6.9-2.6.9L8 20l-.9-2.6-2.6-.9 2.6-.9z"/><path d="M16 13l.9 2.6 2.6.9-2.6.9L16 20l-.9-2.6-2.6-.9 2.6-.9z"/>',
-  bbl: '<path d="M12 17.5c-2.2-3.2-2.2-7.5 0-11 2.2 3.5 2.2 7.8 0 11z"/><path d="M12 17.5C7.8 17 4.6 14.2 3.5 10c4.2.2 7.4 3 8.5 7.5zm0 0c4.2-.5 7.4-3.3 8.5-7.5-4.2.2-7.4 3-8.5 7.5z"/><path d="M5 20.5h14"/>',
-  metrobank: '<path d="M4 20V6l8 7 8-7v14"/><path d="M4 20h16"/>',
-  sbi: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.4"/><path d="M12 14.4v6.1"/>',
-  skbank: '<path d="M5.5 17a6.5 6.5 0 0 1 13 0"/><path d="M12 6V3M6.2 8.2L4.3 6M17.8 8.2L19.7 6M3.8 13H2M22 13h-1.8"/><path d="M3 17h18M6.5 20.5h11"/>',
-  sunnybank: '<path d="M6 17.5a6 6 0 0 1 12 0"/><path d="M12 6.5V3.5M5.4 9.4L3.6 7.2M18.6 9.4l1.8-2.2"/><path d="M2.5 17.5h19M6 21h12"/>',
-  cota: '<circle cx="8.2" cy="8.5" r="4.3"/><circle cx="15.8" cy="8.5" r="4.3"/><circle cx="12" cy="15.3" r="4.3"/>',
-  bop: '<rect x="4.5" y="4.5" width="11" height="11"/><rect x="8.5" y="8.5" width="11" height="11" transform="rotate(45 14 14)"/>',
-  hwatai: '<circle cx="12" cy="12" r="2.6"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5M20.5 12a8.5 8.5 0 0 1-8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12M3.5 12A8.5 8.5 0 0 1 12 3.5"/>',
-  taipeistar: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6.8l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z"/>',
-  ubot: '<rect x="2.8" y="9" width="10.5" height="6" rx="3" transform="rotate(-32 8 12)"/><rect x="10.7" y="9" width="10.5" height="6" rx="3" transform="rotate(-32 16 12)"/>',
-  feib: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14M12 3.5c3 2.4 3 14.6 0 17-3-2.4-3-14.6 0-17z"/>',
-  yuantabank: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="6.2"/><rect x="9.2" y="9.2" width="5.6" height="5.6"/>',
-  sinopac: '<path d="M17.5 5.5c-4.5-2.5-10 .5-9.5 4.5.4 3.4 5 3.2 7.5 4.8 2 1.3 1.8 4-1 5.2"/><path d="M6.5 18.5c4.5 2.5 10-.5 9.5-4.5-.4-3.4-5-3.2-7.5-4.8-2-1.3-1.8-4 1-5.2" opacity=".55"/>',
-  esun: '<path d="M2.5 19.5L10 6l3.2 4.6L16 7l5.5 12.5z"/><path d="M7.8 10.2L10 12l2.2-1.8M14.2 9.8L16 11.2l1.8-1.4"/>',
-  kgibank: '<path d="M12 4l8.5 15.5h-17z"/><path d="M12 10l3.8 7H8.2z"/>',
-  dbs: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 7l1.3 3.7L17 12l-3.7 1.3L12 17l-1.3-3.7L7 12l3.7-1.3z"/>',
-  taishin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a4.25 4.25 0 0 1 0 8.5 4.25 4.25 0 0 0 0 8.5"/><circle cx="12" cy="7.7" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="16.3" r="1" fill="currentColor" stroke="none"/>',
-  entie: '<path d="M12 3l7 2.5V11c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V5.5z"/><path d="M9 9v6M12 8v7.5M15 9v6"/>',
-  ctbc: '<path d="M18.5 6.5A8 8 0 1 0 18.5 17.5"/><path d="M16.8 9A5 5 0 1 0 16.8 15"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
-  nextbank: '<path d="M4.5 5l7 7-7 7M11.5 5l7 7-7 7"/>',
-  linebank: '<path d="M4 4.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9.5L4 20z"/><circle cx="8.3" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15.7" cy="10" r="1" fill="currentColor" stroke="none"/>',
-  rakuten: '<circle cx="11" cy="13.5" r="6"/><path d="M3.5 10.5a10.5 10.5 0 0 1 15-5.5"/><circle cx="20" cy="4.5" r="1.5"/>',
-  eximbank: '<path d="M12 13V4M8.8 7L12 3.8 15.2 7"/><path d="M4 14.5h16l-2.2 3.5H6.2z"/><path d="M4 21c2.7-1.6 5.3-1.6 8 0s5.3 1.6 8 0"/>',
-  agribank: '<path d="M12 20.5v-7"/><path d="M12 13.5c0-3.8 2.7-6 7.5-6 0 4.8-2.7 7.5-7.5 6zm0-3.2C12 7 9.7 5 5 5c0 4.3 2.4 6.8 7 5.3z"/><path d="M4 20.5h16"/>',
-  post: '<path d="M2.5 15.5c5-1 8.5-4 10.5-9.5 1 3.5.5 6.5-1.5 9 3-.5 6-2.5 8-5.5-.5 5.5-4 9.5-9.5 10.5-2.8.5-5.5-.8-7.5-4.5z"/><circle cx="17.8" cy="5.2" r="1.3"/>',
-  farmers: '<path d="M12 21v-9.5"/><path d="M12 11.5c-2.7-.3-4.3-2.2-4.6-5.2 2.8.3 4.6 2.2 4.6 5.2zm0 0c2.7-.3 4.3-2.2 4.6-5.2-2.8.3-4.6 2.2-4.6 5.2zm0-5C9.8 6 9.1 4 9.4 1.8c2.2.9 3.1 2.7 2.6 4.7zm0 0c2.2-.5 2.9-2.5 2.6-4.7-2.2.9-3.1 2.7-2.6 4.7z"/>',
-  creditunion: '<circle cx="12" cy="8" r="3.2"/><path d="M3.5 13.5c2.5 4 5.5 6 8.5 6s6-2 8.5-6"/><path d="M6 20.5h12"/>'
+  bot: '<path d="M3 14.5c1-4.5 5-7 9.5-6.8 2.8.1 4.8 1.4 6.3 3.7l2.7-2.2c.2 2.7-.7 5-2.6 6.6-2.6 2.2-6.7 3-10.4 2C5.6 17 3.7 16 3 14.5z"/><path d="M5.5 18.5c4.5 1.8 9.5 1.5 13.5-.8"/><circle cx="7.2" cy="12.3" r=".9" fill="currentColor" stroke="none"/><path d="M8.6 6.2c-1.5-1.7-4.2-.4-3.6 1.6.4 1.3 2 2.1 3.6 3 1.6-.9 3.2-1.7 3.6-3 .6-2-2.1-3.3-3.6-1.6z"/>',
+  landbank: '<circle cx="12" cy="12" r="8.7"/><path d="M7 7.2h6.2L10 15.8h6.8"/>',
+  tcb: '<path d="M19.6 7.2A8.6 8.6 0 1 0 19.6 16.8"/><rect x="13.2" y="9.2" width="5.6" height="5.6"/>',
+  firstbank: '<path d="M17.8 5.4A8.6 8.6 0 0 0 6.2 18.6"/><path d="M6.2 18.6A8.6 8.6 0 0 0 17.8 5.4" opacity=".55"/><path d="M12 8.6l2.7 3.4L12 15.4 9.3 12z"/>',
+  hncb: '<path d="M9.5 4.2A8.4 8.4 0 0 0 9.5 19.8"/><path d="M14.5 4.2a8.4 8.4 0 0 1 0 15.6"/><path d="M9.8 8v8M14.2 8v8M9.8 12h4.4M11 9.4v5.2M13 9.4v5.2"/>',
+  chb: '<rect x="3" y="6.5" width="18" height="11"/><path d="M7 9.5v5M10.2 9.5v5M7 12h3.2M13.4 9.5v5M16.8 9.5v5M13.4 12h3.4"/>',
+  scsb: '<circle cx="12" cy="12" r="8.7"/><path d="M12 3.3v17.4M5.2 7.2c2.3 1.3 4.5 1.3 6.8 0 2.3 1.3 4.5 1.3 6.8 0M5.2 16.8c2.3-1.3 4.5-1.3 6.8 0 2.3-1.3 4.5-1.3 6.8 0M7 9.8c1.7.8 3.3.8 5 0 1.7.8 3.3.8 5 0M7 14.2c1.7-.8 3.3-.8 5 0 1.7-.8 3.3-.8 5 0"/>',
+  fubon: '<path d="M6 4.5h11.5a3.2 3.2 0 0 1 .6 6.3H11"/><path d="M6 4.5v15h12a3.4 3.4 0 0 0 .4-6.8H11"/><path d="M6 12.2h5"/>',
+  cathay: '<path d="M6.8 12.5a4.3 4.3 0 0 1 .8-8.4A5.4 5.4 0 0 1 17.4 5a4.4 4.4 0 0 1-.4 7.8c-3.4 1.5-6.8 1.4-10.2-.3z"/><path d="M10.6 20.5l.9-6h1l.9 6zM7 20.5h10"/>',
+  bok: '<path d="M6 4.5h7.5a3.6 3.6 0 0 1 0 7.2H6zM6 11.7h8.5a3.9 3.9 0 0 1 0 7.8H6z"/><path d="M17.5 7.5L12.5 12l5 4.5"/><ellipse cx="12" cy="12" rx="10.2" ry="3.4" transform="rotate(-8 12 12)"/>',
+  megabank: '<circle cx="12" cy="12" r="8.7"/><path d="M17.2 6.2c-3.8-2.3-8.8-.4-8.9 3-.1 3.1 4 3.4 6.4 4.7 2.2 1.2 2 3.9-.6 5"/>',
+  citibank: '<path d="M4 10.5a9 6.5 0 0 1 16 0"/><circle cx="6" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="15.5" r="1" fill="currentColor" stroke="none"/><path d="M3.5 19.5h17"/>',
+  obank: '<path d="M5.2 6.4A8.6 8.6 0 1 1 3.6 12"/><path d="M6.8 4.6l1.8 1.5M10.2 3.7l1.4 1.9"/><circle cx="8.7" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="15.3" cy="10.2" r="1" fill="currentColor" stroke="none"/><path d="M7.5 14.8a6 6 0 0 0 9 0"/>',
+  tbb: '<circle cx="12" cy="12" r="8.7"/><path d="M7.5 8.2a4.8 3.2 0 0 1 9 0"/><ellipse cx="12" cy="7.6" rx="1.7" ry=".9"/><path d="M6.8 11.8h8.4M8.8 14.2h8.4M5.8 17.2c2-.8 4.2-.8 6.2 0 2-.8 4.2-.8 6.2 0M12 17.2v2.3"/>',
+  sc: '<path d="M18.5 4.5L8 10l10.5 5.5"/><path d="M5.5 13.5L16 19.5"/><circle cx="19" cy="10.8" r="1" fill="currentColor" stroke="none"/><circle cx="5" cy="19.2" r="1" fill="currentColor" stroke="none"/>',
+  tcbbank: '<circle cx="12" cy="12" r="9"/><rect x="8.6" y="4.8" width="6.8" height="14.4" rx="3.4"/><rect x="4.8" y="8.6" width="14.4" height="6.8" rx="3.4"/>',
+  ktb: '<ellipse cx="7" cy="7.5" rx="3.2" ry="1.9"/><ellipse cx="12" cy="6" rx="3.6" ry="2"/><ellipse cx="17" cy="7.5" rx="3.2" ry="1.9"/><ellipse cx="9.5" cy="10" rx="3" ry="1.7"/><ellipse cx="14.5" cy="10" rx="3" ry="1.7"/><path d="M12 11v6M12 13.5L8.5 10.5M12 13.5l3.5-3M9.8 20.5l.8-3.5h2.8l.8 3.5M4 20.5h16"/>',
+  hsbc: '<path d="M3 12l4.5-6h9L21 12l-4.5 6h-9z"/><path d="M7.5 6v12M16.5 6v12M7.5 6l9 12M16.5 6l-9 12"/>',
+  mizuho: '<path d="M4.5 16V5l7.5 6.5L19.5 5v11"/><path d="M4 19.5a14 5 0 0 0 16 0"/>',
+  boa: '<path d="M4 18.5c2.5-4 5-7.5 7.5-10.5M7 19.5c2.7-4.3 5.4-8.2 8-11.5M10 20.3c3-4.7 6-9 9-12.8M13.5 20.5c2.3-3.6 4.6-6.9 7-9.8M16.8 6.8l3.7-2.3M13.8 5.2l3.4-2"/>',
+  bnp: '<path d="M16.5 3.5l1 2.8 2.8 1-2.8 1-1 2.8-1-2.8-2.8-1 2.8-1z"/><path d="M8.5 6.8l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/><path d="M6.8 13.5l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/><path d="M11.5 17.8l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z"/>',
+  bbl: '<path d="M12 3c4.5 4.8 4.5 13.2 0 18-4.5-4.8-4.5-13.2 0-18z"/><path d="M12 21v-5.5M12 15.5L7.6 11M12 15.5L16.4 11"/>',
+  metrobank: '<path d="M3.5 9.5L12 4l8.5 5.5L12 14z"/><path d="M12 4v10M6.8 6.8L17.2 12M17.2 6.8L6.8 12"/><path d="M4.5 12.5v7.5h15v-7.5L12 17.5z"/>',
+  sbi: '<circle cx="12" cy="12" r="8.7"/><circle cx="12" cy="11" r="2.3"/><path d="M10.9 13v7.4M13.1 13v7.4"/>',
+  skbank: '<ellipse cx="12" cy="12" rx="9.5" ry="6.8"/><path d="M12 6.8v7.4M8.8 10h6.4"/><circle cx="9.2" cy="8.6" r=".9" fill="currentColor" stroke="none"/><circle cx="14.8" cy="8.6" r=".9" fill="currentColor" stroke="none"/><path d="M9.5 14.2c-1 1.6-2.2 2.6-3.8 3M14.5 14.2l2.3 2.8"/>',
+  sunnybank: '<circle cx="12" cy="12" r="8.7"/><path d="M12 3.3v17.4M12 3.3a13 13 0 0 0 0 17.4M12 5.5a10 10 0 0 0 0 13M3.5 12H12"/><circle cx="17.2" cy="12" r="1.2"/>',
+  cota: '<path d="M17.8 6.8A7.8 7.8 0 1 0 17.8 17.2"/><ellipse cx="14.8" cy="12" rx="3.4" ry="5" transform="rotate(28 14.8 12)"/>',
+  bop: '<rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/><path d="M12 9.2l2.8 2.8-2.8 2.8L9.2 12z"/>',
+  hwatai: '<rect x="2.5" y="6" width="19" height="12" rx="6"/><path d="M8.5 17.5L11 6.5M15.5 17.5L18 6.5M4.8 12h14.4"/>',
+  taipeistar: '<path d="M12 3v5M15.5 4.2l-1.8 4.6M18.6 6.8l-3.8 3.2M20.3 10.8l-4.8 1.2M20.3 14.8l-4.8-1.2M18.6 18.2l-3.8-3.2M15.5 20.8l-1.8-4.6M12 21v-5M8.5 20.8l1.8-4.6M5.4 18.2l3.8-3.2M3.7 14.8l4.8-1.2M3.7 10.8l4.8 1.2M5.4 6.8l3.8 3.2M8.5 4.2l1.8 4.6"/>',
+  ubot: '<path d="M5 4.5v9a4.5 4.5 0 0 0 9 0v-9"/><path d="M14 4.5h3.2L20 8l-2.8 3.5H14M14 11.5h3.2L20 15l-2.8 3.5H14"/>',
+  feib: '<path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5h-4.2a4.3 4.3 0 0 0-4.3-4.3z"/><path d="M20.5 12a8.5 8.5 0 0 1-8.5 8.5v-4.2a4.3 4.3 0 0 0 4.3-4.3z"/><path d="M12 20.5A8.5 8.5 0 0 1 3.5 12h4.2a4.3 4.3 0 0 0 4.3 4.3z"/><path d="M3.5 12A8.5 8.5 0 0 1 12 3.5v4.2a4.3 4.3 0 0 0-4.3 4.3z"/>',
+  yuantabank: '<path d="M5.5 7.5A8.7 8.7 0 0 1 10 3.8L12 9zM14 3.8a8.7 8.7 0 0 1 4.5 3.7L12 9zM19.8 10.5a8.7 8.7 0 0 1-.8 5.8L14.5 12zM16.5 18.5a8.7 8.7 0 0 1-9 0L12 12.5zM5 16.3a8.7 8.7 0 0 1-.8-5.8L9.5 12z"/>',
+  sinopac: '<circle cx="12" cy="12" r="8.7"/><path d="M12 7v10M12 7H7.5"/><rect x="15.2" y="6.2" width="2.6" height="2.6"/><path d="M6.5 15.5h3v3M14.5 12.5h3v4"/>',
+  esun: '<circle cx="12" cy="12" r="8.7"/><path d="M3.8 13.5c2.8-4.8 5.8-7.3 8.7-7.5 2.5-.2 4.8 1.8 7.7 5.5-2.4-.8-4.2-2-5.5-3.6-1.5 2-3.4 3.4-5.7 4.2-1.8.6-3.5 1-5.2 1.4z"/>',
+  kgibank: '<rect x="4" y="4" width="16" height="16"/><path d="M12 4v16M4 4l8 8-8 8M12 12h8M20 4l-8 8 8 8"/>',
+  dbs: '<path d="M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5z"/><path d="M5.5 5.5l13 13M18.5 5.5l-13 13M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2z"/>',
+  taishin: '<path d="M4.5 5.5h9M9 5.5v13"/><path d="M17.8 7.2c-1.2-1.8-4.3-2.2-6-.6-1.5 1.4-.8 3.4 1.2 4.4l3.4 1.7c2 1 2.4 3 .8 4.4-1.8 1.6-5 .9-6.2-1"/>',
+  entie: '<path d="M5 10h14"/><path d="M5 15h14" stroke-width="3.2"/>',
+  ctbc: '<path d="M6 20v-6.5A6 6 0 0 1 18 13.5V20"/><path d="M8.5 8L7.8 5.5M12 7.2V4.5M15.5 8l.7-2.5"/><circle cx="9.3" cy="12.5" r="1.7"/><path d="M13.4 12.5a1.7 1.7 0 0 0 3.4 0"/><path d="M10.8 15.8l1.2 1.4 1.2-1.4M5.5 20h13"/>',
+  nextbank: '<path d="M6.5 4.5h3.2l4.3 8.5V4.5h3.5v15h-3.2L10 11v8.5H6.5z"/><path d="M10 11c1.5 1.2 2.8 1.2 4.3 0"/>',
+  linebank: '<path d="M7 4h6.5a4 4 0 0 1 .8 7.9A4.4 4.4 0 0 1 13.8 20H7z"/><path d="M7 11.8h7.3"/>',
+  rakuten: '<path d="M7 20V4h6a4.2 4.2 0 0 1 .7 8.3L17.5 20M7 12.2h6"/><path d="M13.5 20.8l6-1.2-4.8 1.6z"/>',
+  eximbank: '<path d="M3 13.5c2.8 1 4.8 2.8 6.2 5.2 2.5-5.8 6.3-10.3 11.8-13.2-3.2 5.5-7.3 9.8-12.3 12.7-2.2-1.6-4-3.2-5.7-4.7z"/>',
+  agribank: '<path d="M6.5 17.5c-.5-5.5 3.8-10.3 11-12-.5 7.2-4.3 11.5-11 12z"/><path d="M6.5 17.5c3-3.8 6.2-7 9.5-9.5"/><ellipse cx="12" cy="13.5" rx="9.5" ry="3.6" transform="rotate(-18 12 13.5)"/>',
+  post: '<path d="M13.5 15.5c3.8-.3 6.8-2.8 8-7-2 .8-3.5 2-4.5 3.7.3-2.7-.5-5-2.5-7-.8 3.2-2.5 5.5-5.2 7 1.7.8 3 1.8 4.2 3.3z"/><path d="M2.5 9h4M2.5 12.5h5.5M2.5 16h4"/><circle cx="16.8" cy="7.2" r=".8" fill="currentColor" stroke="none"/>',
+  farmers: '<ellipse cx="12" cy="12" rx="7.5" ry="5" transform="rotate(-32 12 12)"/><path d="M12 8.8l2.4 3.2L12 15.2 9.6 12z"/><path d="M5 6.5A10 7 0 0 1 18.5 5M19 17.5A10 7 0 0 1 5.5 19M3.5 8.5h3M17.5 15.5h3"/>',
+  creditunion: '<path d="M5 5.5A8.5 8.5 0 0 1 19 5.5M5 18.5a8.5 8.5 0 0 0 14 0"/><path d="M4.5 11l4.5-2.2 3.2 2.4 3.3-2.4L20 11l-2.8 4.2a3.4 3.4 0 0 1-4.7.6l-2-1.7M9 8.8l3.5 3.4M11 15.8l1.8 1.5M13.2 15.2l1.6 1.3"/>'
 };
 function bankMarkSVG(bankId) {
   var body = BANK_MARKS[bankId] || BANK_MARKS.bot;
@@ -225,7 +225,7 @@ function bankBadgeHTML(bank, small) {
   return '<span class="bank-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
     bankMarkSVG(bank[0]) + "</span>";
 }
-/* 帳戶徽章：選了銀行顯示該銀行的原創圖形標誌，否則顯示帳戶圖示 */
+/* 帳戶徽章：選了銀行顯示該銀行網銀圖示形狀的黑金標誌，否則顯示帳戶圖示 */
 function accountBadgeHTML(account, small) {
   var bank = account && account.bank ? bankById(account.bank) : null;
   if (bank) return bankBadgeHTML(bank, small);
