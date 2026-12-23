@@ -379,9 +379,8 @@ function totalAssets() {
 }
 
 function addEntry(data) {
-  var accountId = data.accountId !== undefined ? data.accountId
-    : (data.type === "company" ? "" : defaultAccountId());
-  if (accountId && !accountById(accountId)) accountId = "";
+  var accountId = data.type === "company" ? ""
+    : (data.accountId && accountById(data.accountId) ? data.accountId : defaultAccountId());
   var entry = {
     id: uid(),
     date: data.date || todayStr(),
@@ -526,7 +525,6 @@ function renderAccounts() {
   renderAccountGrid();
 }
 /* 記一筆帳戶選擇：頁面最上方單一選擇器，快速記帳與手動表單共用（#f-account） */
-var accountNoneChosen = false;
 function accountFieldLabel(type) {
   return type === "income" ? "存款帳戶" : "扣款帳戶";
 }
@@ -543,30 +541,17 @@ function buildAccountChips(grid, selected) {
     btn.addEventListener("click", function () { renderAccountGrid(a.id); });
     grid.appendChild(btn);
   });
-  var none = document.createElement("button");
-  none.type = "button";
-  none.className = "chip account-chip-none" + (!selected ? " selected" : "");
-  none.innerHTML = icon("dots") + "<span>不指定</span>";
-  none.setAttribute("aria-pressed", !selected ? "true" : "false");
-  none.addEventListener("click", function () { renderAccountGrid(""); });
-  grid.appendChild(none);
 }
 function renderAccountGrid(selected) {
-  var explicit = arguments.length > 0;
-  if (!explicit) selected = document.getElementById("f-account").value;
-  if (selected && !accountById(selected)) selected = "";
-  if (explicit) accountNoneChosen = !selected;
-  if (!selected && state.accounts.length && !accountNoneChosen &&
-      !document.getElementById("f-id").value) {
-    selected = defaultAccountId();
-  }
+  if (arguments.length === 0) selected = document.getElementById("f-account").value;
+  /* 必選帳戶：未選/舊紀錄無帳戶/帳戶已刪除時，自動選上次使用（或第一個）帳戶 */
+  if (!selected || !accountById(selected)) selected = defaultAccountId();
   document.getElementById("f-account").value = selected || "";
   var hasAccounts = state.accounts.length > 0;
   var grid = document.getElementById("entry-account-grid");
   var empty = document.getElementById("entry-account-empty");
   if (grid) { grid.hidden = !hasAccounts; buildAccountChips(grid, selected); }
   if (empty) empty.hidden = hasAccounts;
-  if (!hasAccounts) accountNoneChosen = false;
   syncAccountFieldVisibility();
 }
 function syncAccountFieldVisibility() { updateEntryAccountLabel(); }
@@ -1033,6 +1018,9 @@ function init() {
       document.getElementById("form-feedback").textContent = "請先輸入金額。";
       document.getElementById("f-amount").focus();
       return;
+    }
+    if (data.type !== "company" && !(data.accountId && accountById(data.accountId))) {
+      data.accountId = defaultAccountId();
     }
     if (data.accountId) state.defaultAccountId = data.accountId;
     if (id) {
