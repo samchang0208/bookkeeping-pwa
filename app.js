@@ -525,7 +525,7 @@ function renderAccounts() {
   document.getElementById("accounts-empty").hidden = state.accounts.length > 0;
   renderAccountGrid();
 }
-/* 記一筆帳戶選擇：手動表單與自然語言快速記帳共用同一選擇狀態（#f-account） */
+/* 記一筆帳戶選擇：頁面最上方單一選擇器，快速記帳與手動表單共用（#f-account） */
 var accountNoneChosen = false;
 function accountFieldLabel(type) {
   return type === "income" ? "存款帳戶" : "扣款帳戶";
@@ -562,31 +562,32 @@ function renderAccountGrid(selected) {
   }
   document.getElementById("f-account").value = selected || "";
   var hasAccounts = state.accounts.length > 0;
-  ["f", "nl"].forEach(function (prefix) {
-    var grid = document.getElementById(prefix + "-account-grid");
-    var empty = document.getElementById(prefix + "-account-empty");
-    if (grid) { grid.hidden = !hasAccounts; buildAccountChips(grid, selected); }
-    if (empty) empty.hidden = hasAccounts;
-  });
+  var grid = document.getElementById("entry-account-grid");
+  var empty = document.getElementById("entry-account-empty");
+  if (grid) { grid.hidden = !hasAccounts; buildAccountChips(grid, selected); }
+  if (empty) empty.hidden = hasAccounts;
   if (!hasAccounts) accountNoneChosen = false;
   syncAccountFieldVisibility();
 }
-function syncAccountFieldVisibility() {
-  var type = document.getElementById("f-type").value;
-  document.getElementById("f-account-field").hidden = type === "company";
-  document.getElementById("f-account-label").textContent = accountFieldLabel(type);
-  updateNLAccountLabel();
-}
-/* 自然語言欄位依目前輸入推測類型，標籤跟著變存款/扣款；公司提撥不影響現金帳戶故隱藏 */
-function updateNLAccountLabel() {
-  var field = document.getElementById("nl-account-field");
+function syncAccountFieldVisibility() { updateEntryAccountLabel(); }
+/* 單一帳戶選擇器標籤：自然語言有輸入時依推測類型，否則依手動表單類型；
+   公司提撥不影響現金帳戶，選擇器變淡並顯示說明（不隱藏，避免頁面跳動） */
+function updateEntryAccountLabel() {
+  var field = document.getElementById("entry-account-field");
   if (!field) return;
   var input = document.getElementById("nl-input");
-  var parsed = input && input.value ? parseNaturalLanguage(input.value) : null;
-  field.hidden = !!(parsed && parsed.type === "company");
-  document.getElementById("nl-account-label").textContent =
-    parsed ? accountFieldLabel(parsed.type) : "扣款／存款帳戶";
+  var parsed = input && input.value.trim() ? parseNaturalLanguage(input.value) : null;
+  var type = parsed ? parsed.type : document.getElementById("f-type").value;
+  var isCompany = type === "company";
+  field.classList.toggle("is-disabled", isCompany);
+  document.getElementById("entry-account-label").textContent =
+    isCompany ? "扣款／存款帳戶" : accountFieldLabel(type);
+  document.getElementById("entry-account-note").hidden = !isCompany;
+  document.querySelectorAll("#entry-account-grid .chip").forEach(function (chip) {
+    chip.disabled = isCompany;
+  });
 }
+function updateNLAccountLabel() { updateEntryAccountLabel(); }
 /* 新增/編輯帳戶的圖示選擇器 */
 var accountIconManual = false;
 function syncBankFieldVisibility() {

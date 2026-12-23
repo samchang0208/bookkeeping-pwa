@@ -347,6 +347,7 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 
 /* ---------- 記帳帳戶選擇（扣款/存款，2026-12-23） ---------- */
 .account-chip-grid { gap: 8px; }
+.account-chip-grid[hidden] { display: none; }
 .account-chip {
   min-height: 52px; padding: 7px 14px 7px 9px; border-radius: 10px;
   text-align: left;
@@ -373,3 +374,10 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 }
 .account-empty[hidden] { display: none; }
 .account-empty .account-setup-btn { min-height: 40px; padding: 7px 14px; font-size: 13px; }
+
+/* 記一筆頁最上方單一帳戶選擇器（2026-12-23 去重） */
+.account-selector-card { padding-bottom: 14px; }
+.account-selector-card .field-label { margin-top: 0; }
+#entry-account-field.is-disabled .account-chip-grid,
+#entry-account-field.is-disabled .account-empty { opacity: .4; pointer-events: none; }
+.account-company-note { margin: 8px 0 0; }

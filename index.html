@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=25">
+<link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
 <header class="app-header">
@@ -62,6 +62,19 @@
 
   <!-- 記一筆 -->
   <section id="tab-add" class="tab-panel">
+    <div class="card account-selector-card">
+      <div id="entry-account-field">
+        <div class="field-label" id="entry-account-label">扣款／存款帳戶</div>
+        <div id="entry-account-grid" class="chip-grid account-chip-grid" role="group" aria-label="扣款或存款帳戶"></div>
+        <div id="entry-account-empty" class="account-empty" hidden>
+          <span>尚未設定帳戶，先新增帳戶，餘額才會自動加減。</span>
+          <button type="button" class="ghost account-setup-btn">新增帳戶</button>
+        </div>
+        <p id="entry-account-note" class="hint account-company-note" hidden>公司提撥不影響現金帳戶。</p>
+        <input type="hidden" id="f-account" value="">
+      </div>
+    </div>
+
     <div class="card">
       <h2 data-icon="spark">快速記帳</h2>
       <div class="nl-row">
@@ -69,14 +82,6 @@
         <button id="nl-submit" class="primary">入帳</button>
       </div>
       <p class="hint">打「項目 金額」自動分類，猜錯再點紀錄修正。</p>
-      <div id="nl-account-field">
-        <div class="field-label" id="nl-account-label">扣款／存款帳戶</div>
-        <div id="nl-account-grid" class="chip-grid account-chip-grid" role="group" aria-label="扣款或存款帳戶"></div>
-        <div id="nl-account-empty" class="account-empty" hidden>
-          <span>尚未設定帳戶，先新增帳戶，餘額才會自動加減。</span>
-          <button type="button" class="ghost account-setup-btn">新增帳戶</button>
-        </div>
-      </div>
       <p id="nl-feedback" class="feedback" role="status"></p>
     </div>
 
@@ -93,15 +98,6 @@
         <div id="f-type-grid" class="segmented" role="group" aria-label="類型"></div>
         <div class="field-label">分類</div>
         <div id="f-category-grid" class="category-grid" role="group" aria-label="分類"></div>
-        <div id="f-account-field">
-          <div class="field-label" id="f-account-label">扣款帳戶</div>
-          <div id="f-account-grid" class="chip-grid account-chip-grid" role="group" aria-label="扣款或存款帳戶"></div>
-          <div id="f-account-empty" class="account-empty" hidden>
-            <span>尚未設定帳戶，先新增帳戶，餘額才會自動加減。</span>
-            <button type="button" class="ghost account-setup-btn">新增帳戶</button>
-          </div>
-        </div>
-        <input type="hidden" id="f-account" value="">
         <div class="two-col">
           <label><span data-icon="calendar" class="label-icon"></span>日期
             <input id="f-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2026-12-19" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})" required>
@@ -264,6 +260,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
