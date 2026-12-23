@@ -661,19 +661,22 @@ function accountRow(a, withActions) {
 }
 function renderAssets() {
   var has = state.accounts.length > 0 || (state.holdings || []).length > 0;
+  /* 首頁精簡摘要 */
+  document.getElementById("home-assets-empty").hidden = has;
+  document.getElementById("home-assets-content").hidden = !has;
+  document.getElementById("home-assets-total").textContent = fmt(totalAssets());
+  document.getElementById("home-assets-accounts-row").hidden = !state.accounts.length;
+  document.getElementById("home-assets-accounts-total").textContent = fmt(accountsTotal());
+  document.getElementById("home-assets-holdings-row").hidden = !(state.holdings || []).length;
+  document.getElementById("home-assets-holdings-total").textContent = fmt(holdingsTotalAssets());
+  /* 帳戶分頁完整摘要（明細在下方我的帳戶／我的持股） */
   document.getElementById("assets-empty").hidden = has;
   document.getElementById("assets-content").hidden = !has;
   document.getElementById("assets-total").textContent = fmt(totalAssets());
   document.getElementById("assets-accounts-section").hidden = !state.accounts.length;
   document.getElementById("assets-accounts-total").textContent = fmt(accountsTotal());
-  document.getElementById("assets-list").innerHTML =
-    state.accounts.map(function (a) { return accountRow(a, false); }).join("");
   document.getElementById("assets-holdings-section").hidden = !(state.holdings || []).length;
   document.getElementById("assets-holdings").textContent = fmt(holdingsTotalAssets());
-  document.getElementById("assets-holdings-list").innerHTML =
-    (state.holdings || []).slice().sort(function (a, b) {
-      return holdingStats(b).value - holdingStats(a).value;
-    }).map(holdingRow).join("");
 }
 var expandedHoldingId = "";
 function holdingRow(h) {
@@ -1094,7 +1097,7 @@ function resetAccountForm() {
 function editAccount(id) {
   var a = accountById(id);
   if (!a) return;
-  switchTab("settings");
+  switchTab("accounts");
   document.getElementById("a-id").value = a.id;
   document.getElementById("a-name").value = a.name;
   /* 編輯欄位顯示目前餘額，存檔時反推起始金額，符合直覺 */
@@ -1108,6 +1111,7 @@ function editAccount(id) {
   document.getElementById("account-form-title").textContent = "編輯帳戶";
   document.getElementById("a-submit").textContent = "儲存修改";
   document.getElementById("a-cancel").hidden = false;
+  document.getElementById("account-form").scrollIntoView({ behavior: "smooth", block: "center" });
   document.getElementById("a-name").focus();
 }
 
@@ -1322,6 +1326,8 @@ function switchTab(name) {
     b.classList.toggle("active", b.dataset.tab === name);
   });
   window.scrollTo(0, 0);
+  if (name === "accounts") { renderAssets(); renderAccounts(); }
+  if (name === "settings") { renderPlan(); }
   /* 進入記一筆頁時，確保選中的帳戶 chip 在橫向捲動可視範圍內 */
   if (name === "add") {
     requestAnimationFrame(function () { scrollSelectedAccountChip("auto"); });
@@ -1534,7 +1540,7 @@ function resetHoldingForm() {
 function editHolding(id) {
   var h = (state.holdings || []).find(function (x) { return x.id === id; });
   if (!h) return;
-  switchTab("settings");
+  switchTab("accounts");
   renderHoldings();
   document.getElementById("h-id").value = h.id;
   setSelectedSecurity(h.code, h.name);
@@ -1547,6 +1553,7 @@ function editHolding(id) {
   document.getElementById("holding-form-title").textContent = "編輯持股";
   document.getElementById("h-submit").textContent = "儲存修改";
   document.getElementById("h-cancel").hidden = false;
+  document.getElementById("holding-form").scrollIntoView({ behavior: "smooth", block: "center" });
   document.getElementById("h-shares").focus();
 }
 var securityActiveIndex = -1;
@@ -1709,16 +1716,21 @@ function initHoldingForm() {
 }
 
 function initAccountForm() {
-  ["assets-setup-btn", "assets-manage-btn"].forEach(function (id) {
+  ["assets-setup-btn", "home-assets-setup-btn"].forEach(function (id) {
     var btn = document.getElementById(id);
     if (btn) btn.addEventListener("click", goAccountSetup);
   });
+  var homeManage = document.getElementById("home-assets-manage-btn");
+  if (homeManage) homeManage.addEventListener("click", function () { switchTab("accounts"); });
   document.querySelectorAll(".account-setup-btn").forEach(function (btn) {
     btn.addEventListener("click", goAccountSetup);
   });
   function goAccountSetup() {
-    switchTab("settings");
-    setTimeout(function () { document.getElementById("a-name").focus(); }, 50);
+    switchTab("accounts");
+    setTimeout(function () {
+      document.getElementById("account-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("a-name").focus();
+    }, 50);
   }
   resetAccountForm();
   document.getElementById("a-name").addEventListener("input", function (ev) {

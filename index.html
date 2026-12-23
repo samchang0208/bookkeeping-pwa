@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=42">
+<link rel="stylesheet" href="styles.css?v=43">
 </head>
 <body>
 <header class="app-header">
@@ -24,30 +24,24 @@
   <section id="tab-home" class="tab-panel active">
     <div class="card assets-card">
       <h2 data-icon="wallet">我的財產</h2>
-      <div id="assets-empty">
+      <div id="home-assets-empty">
         <p class="hint assets-empty-text">記帳前先設定目前財產：每個帳戶現在有多少錢，之後記帳會自動加減。</p>
-        <button id="assets-setup-btn" class="primary" type="button">設定目前財產</button>
+        <button id="home-assets-setup-btn" class="primary" type="button">設定目前財產</button>
       </div>
-      <div id="assets-content" hidden>
+      <div id="home-assets-content" hidden>
         <div class="assets-total-row">
           <span class="label">總財產</span>
-          <strong id="assets-total" class="assets-total">NT$0</strong>
+          <strong id="home-assets-total" class="assets-total">NT$0</strong>
         </div>
-        <div id="assets-accounts-section" class="assets-section">
-          <div class="assets-subtotal-row">
-            <span class="label">帳戶總財產</span>
-            <strong id="assets-accounts-total">NT$0</strong>
-          </div>
-          <ul id="assets-list" class="account-list"></ul>
+        <div id="home-assets-accounts-row" class="assets-subtotal-row">
+          <span class="label">帳戶總財產</span>
+          <strong id="home-assets-accounts-total">NT$0</strong>
         </div>
-        <div id="assets-holdings-section" class="assets-section" hidden>
-          <div class="assets-subtotal-row">
-            <span class="label">持股總財產</span>
-            <strong id="assets-holdings">NT$0</strong>
-          </div>
-          <ul id="assets-holdings-list" class="account-list holdings-list"></ul>
+        <div id="home-assets-holdings-row" class="assets-subtotal-row" hidden>
+          <span class="label">持股總財產</span>
+          <strong id="home-assets-holdings-total">NT$0</strong>
         </div>
-        <button id="assets-manage-btn" class="ghost small-btn" type="button">管理帳戶與持股</button>
+        <button id="home-assets-manage-btn" class="ghost small-btn" type="button">查看帳戶與持股</button>
       </div>
     </div>
 
@@ -139,56 +133,34 @@
     </div>
   </section>
 
-  <!-- 還款計畫 -->
-  <section id="tab-plan" class="tab-panel">
-    <div class="card">
-      <h2 data-icon="landmark">一般貸款</h2>
-      <div class="big-number" id="plan-loan-balance">—</div>
-      <div class="progress"><div id="plan-loan-bar" class="bar"></div></div>
-      <p class="hint" id="plan-loan-detail"></p>
-    </div>
-    <div class="card">
-      <h2 data-icon="safe">緊急預備金</h2>
-      <div class="big-number" id="plan-reserve-total">—</div>
-      <div class="progress"><div id="plan-reserve-bar" class="bar"></div></div>
-      <p class="hint" id="plan-reserve-detail"></p>
-    </div>
-    <div class="card">
-      <h2 data-icon="layers">員工持股信託</h2>
-      <div class="big-number" id="plan-trust-total">—</div>
-      <p class="hint" id="plan-trust-detail"></p>
-    </div>
-    <div class="card">
-      <h2 data-icon="compass">分配建議</h2>
-      <p id="plan-advice" class="advice"></p>
-    </div>
-  </section>
-
-  <!-- 月報 -->
-  <section id="tab-report" class="tab-panel">
-    <div class="card">
-      <h2 data-icon="chart">月報</h2>
-      <label><span data-icon="calendar" class="label-icon"></span>月份 <input id="report-month" type="month"></label>
-      <div class="summary-row">
-        <div><span class="label" data-icon="trending">收入</span><strong id="r-income" class="income">0</strong></div>
-        <div><span class="label" data-icon="wallet">支出</span><strong id="r-expense" class="expense">0</strong></div>
-        <div><span class="label" data-icon="arrows">轉移</span><strong id="r-transfer">0</strong></div>
+  <!-- 帳戶 -->
+  <section id="tab-accounts" class="tab-panel">
+    <div class="card assets-card">
+      <h2 data-icon="wallet">我的財產</h2>
+      <div id="assets-empty">
+        <p class="hint assets-empty-text">記帳前先設定目前財產：每個帳戶現在有多少錢，之後記帳會自動加減。</p>
+        <button id="assets-setup-btn" class="primary" type="button">設定目前財產</button>
       </div>
-      <p class="hint" id="r-necessity"></p>
+      <div id="assets-content" hidden>
+        <div class="assets-total-row">
+          <span class="label">總財產</span>
+          <strong id="assets-total" class="assets-total">NT$0</strong>
+        </div>
+        <div id="assets-accounts-section" class="assets-section">
+          <div class="assets-subtotal-row">
+            <span class="label">帳戶總財產</span>
+            <strong id="assets-accounts-total">NT$0</strong>
+          </div>
+        </div>
+        <div id="assets-holdings-section" class="assets-section" hidden>
+          <div class="assets-subtotal-row">
+            <span class="label">持股總財產</span>
+            <strong id="assets-holdings">NT$0</strong>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="card">
-      <h2 data-icon="pie">支出分類</h2>
-      <div id="r-categories"></div>
-      <p id="r-empty" class="hint">這個月沒有支出紀錄。</p>
-    </div>
-    <div class="card">
-      <h2 data-icon="list">全部紀錄</h2>
-      <ul id="r-list" class="entry-list"></ul>
-    </div>
-  </section>
 
-  <!-- 設定 -->
-  <section id="tab-settings" class="tab-panel">
     <div class="card">
       <h2 data-icon="wallet">我的帳戶</h2>
       <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。帳戶總財產只算各帳戶餘額；持股在下方「我的持股」另外計算持股總財產，兩者分開顯示、加總才是總財產。交割現金放銀行帳戶即可，避免重複計入。</p>
@@ -277,6 +249,58 @@
         <p id="holding-feedback" class="feedback" role="status"></p>
       </form>
     </div>
+  </section>
+
+  <!-- 月報 -->
+  <section id="tab-report" class="tab-panel">
+    <div class="card">
+      <h2 data-icon="chart">月報</h2>
+      <label><span data-icon="calendar" class="label-icon"></span>月份 <input id="report-month" type="month"></label>
+      <div class="summary-row">
+        <div><span class="label" data-icon="trending">收入</span><strong id="r-income" class="income">0</strong></div>
+        <div><span class="label" data-icon="wallet">支出</span><strong id="r-expense" class="expense">0</strong></div>
+        <div><span class="label" data-icon="arrows">轉移</span><strong id="r-transfer">0</strong></div>
+      </div>
+      <p class="hint" id="r-necessity"></p>
+    </div>
+    <div class="card">
+      <h2 data-icon="pie">支出分類</h2>
+      <div id="r-categories"></div>
+      <p id="r-empty" class="hint">這個月沒有支出紀錄。</p>
+    </div>
+    <div class="card">
+      <h2 data-icon="list">全部紀錄</h2>
+      <ul id="r-list" class="entry-list"></ul>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="tab-panel">
+    <div class="card">
+      <h2 data-icon="target">還款計畫</h2>
+      <p class="hint">一般貸款、緊急預備金與員工持股信託的進度都在這裡；相關金額可在下方「個人設定」調整。</p>
+    </div>
+    <div class="card">
+      <h2 data-icon="landmark">一般貸款</h2>
+      <div class="big-number" id="plan-loan-balance">—</div>
+      <div class="progress"><div id="plan-loan-bar" class="bar"></div></div>
+      <p class="hint" id="plan-loan-detail"></p>
+    </div>
+    <div class="card">
+      <h2 data-icon="safe">緊急預備金</h2>
+      <div class="big-number" id="plan-reserve-total">—</div>
+      <div class="progress"><div id="plan-reserve-bar" class="bar"></div></div>
+      <p class="hint" id="plan-reserve-detail"></p>
+    </div>
+    <div class="card">
+      <h2 data-icon="layers">員工持股信託</h2>
+      <div class="big-number" id="plan-trust-total">—</div>
+      <p class="hint" id="plan-trust-detail"></p>
+    </div>
+    <div class="card">
+      <h2 data-icon="compass">分配建議</h2>
+      <p id="plan-advice" class="advice"></p>
+    </div>
     <div class="card">
       <h2 data-icon="gear">個人設定</h2>
       <p class="hint">還款計畫用的金額，改成你自己的即可。</p>
@@ -319,11 +343,11 @@
 <nav class="tab-bar" aria-label="主選單">
   <button data-tab="home" class="active" data-icon="home"><span>首頁</span></button>
   <button data-tab="add" data-icon="pen"><span>記一筆</span></button>
-  <button data-tab="plan" data-icon="target"><span>還款計畫</span></button>
+  <button data-tab="accounts" data-icon="wallet"><span>帳戶</span></button>
   <button data-tab="report" data-icon="chart"><span>月報</span></button>
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
