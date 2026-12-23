@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=17">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=17">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=17">
-<link rel="stylesheet" href="styles.css?v=35">
+<link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body>
 <header class="app-header">
@@ -34,7 +34,7 @@
           <strong id="assets-total" class="assets-total">NT$0</strong>
         </div>
         <div id="assets-holdings-row" class="assets-holdings-row" hidden>
-          <span class="label">持股市值</span>
+          <span class="label">持股現值</span>
           <strong id="assets-holdings">NT$0</strong>
         </div>
         <ul id="assets-list" class="account-list"></ul>
@@ -182,7 +182,7 @@
   <section id="tab-settings" class="tab-panel">
     <div class="card">
       <h2 data-icon="wallet">我的帳戶</h2>
-      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。持股在下方「我的持股」另外計算、市值併入總財產；交割現金放銀行帳戶即可，避免重複計入。</p>
+      <p class="hint">設定每個帳戶目前有多少錢，之後收入、支出、轉移會自動加減餘額。持股在下方「我的持股」另外計算、現值併入總財產；交割現金放銀行帳戶即可，避免重複計入。</p>
       <div class="assets-total-row">
         <span class="label">總財產</span>
         <strong id="accounts-total" class="assets-total">NT$0</strong>
@@ -226,11 +226,15 @@
     </div>
     <div class="card holdings-card">
       <h2 data-icon="chart">我的持股</h2>
-      <p class="hint">證券持股獨立放在這裡看：選完標的後填庫存股數與成本均價，現價手動更新，市值會併入總財產；交割現金放銀行帳戶即可，不要再把持股市值填進帳戶金額。</p>
+      <div class="holdings-refresh-row">
+        <button type="button" id="btn-refresh-prices" class="ghost">重新整理股價</button>
+        <span id="holdings-price-status" class="hint" role="status"></span>
+      </div>
+      <p class="hint">證券持股獨立放在這裡看：選完標的後填庫存股數與成本均價，現價可按「重新整理股價」即時抓取（盤中為最新成交，抓不到時改用證交所最近收盤），也可手動更新，現值會併入總財產；交割現金放銀行帳戶即可，不要再把持股現值填進帳戶金額。儲存後每檔會顯示代碼、名稱、現價、現值、成本均價、付出成本、損益試算與報酬率。</p>
       <div class="holdings-totals">
-        <div><span class="label">總市值</span><strong id="holdings-total-value">NT$0</strong></div>
-        <div><span class="label">總成本</span><strong id="holdings-total-cost">NT$0</strong></div>
-        <div><span class="label">總損益</span><strong id="holdings-total-pnl">NT$0</strong></div>
+        <div><span class="label">現值總計</span><strong id="holdings-total-value">NT$0</strong></div>
+        <div><span class="label">付出成本總計</span><strong id="holdings-total-cost">NT$0</strong></div>
+        <div><span class="label">損益試算總計</span><strong id="holdings-total-pnl">NT$0</strong></div>
       </div>
       <ul id="holdings-list" class="account-list holdings-list"></ul>
       <p id="holdings-empty" class="hint">還沒有持股，在下方新增第一檔吧（例如代號 0050）。</p>
@@ -316,6 +320,6 @@
   <button data-tab="settings" data-icon="gear"><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=35"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

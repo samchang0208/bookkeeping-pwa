@@ -382,6 +382,10 @@ function fmtPct(pct) {
   if (pct == null || !isFinite(pct)) return "—";
   return (pct > 0 ? "+" : "") + pct.toFixed(2) + "%";
 }
+function fmtPrice(n) {
+  /* 每股價格保留小數（台股報價至多 2 位），金額欄位仍用 fmt() 取整 */
+  return "NT$" + (Number(n) || 0).toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+}
 
 /* 關鍵字 → [type, category]，自然語言自動分類用（順序即優先序） */
 var KEYWORD_RULES = [
@@ -510,7 +514,7 @@ function accountBalance(account, entries) {
   }, 0);
 }
 function totalAssets() {
-  /* 總財產 = 各帳戶餘額＋持股市值（交割現金放銀行帳戶即可），避免重複計算 */
+  /* 總財產 = 各帳戶餘額＋持股現值（交割現金放銀行帳戶即可），避免重複計算 */
   return state.accounts.reduce(function (acc, a) { return acc + accountBalance(a); }, 0)
     + holdingsTotals().value;
 }
@@ -663,22 +667,181 @@ function holdingRow(h) {
   var cls = st.pnl > 0 ? "income" : (st.pnl < 0 ? "expense" : "");
   var acct = h.accountId ? accountById(h.accountId) : null;
   var where = acct ? acct.name : (h.broker || "");
-  var title = [h.code, h.name].filter(Boolean).join(" ");
-  var sub = (Number(h.shares) || 0).toLocaleString("zh-TW") + " 股・成本 " +
-    fmt(h.costPrice) + (where ? "・" + where : "");
-  return '<li><span class="entry-icon"><span class="account-badge">' + icon("chart") + "</span></span>" +
-    '<div class="entry-main"><div class="entry-title">' + esc(title) + "</div>" +
-    '<div class="entry-sub">' + esc(sub) + "</div>" +
-    '<label class="holding-price-label">現價 NT$' +
-    '<input class="holding-price-input" type="number" inputmode="decimal" min="0" step="0.01" ' +
-    'data-holding-price="' + h.id + '" value="' + (Number(h.currentPrice) || 0) +
-    '" aria-label="更新現價"></label></div>' +
-    '<span class="holding-amounts"><span class="entry-amount">' + fmt(st.value) + "</span>" +
-    '<small class="holding-pnl ' + cls + '">' + fmtSigned(st.pnl) +
-    "（" + fmtPct(st.pct) + "）</small></span>" +
+  var shares = Number(h.shares) || 0;
+  function cell(label, valueHTML, extraCls) {
+    return '<div class="holding-field"><span class="holding-field-label">' + label + "</span>" +
+      '<span class="holding-field-value' + (extraCls ? " " + extraCls : "") + '">' + valueHTML + "</span></div>";
+  }
+  return '<li class="holding-item">' +
+    '<div class="holding-head"><span class="entry-icon"><span class="account-badge">' + icon("chart") + "</span></span>" +
+    '<div class="entry-main">' +
+    '<div class="entry-title"><span class="holding-code">' + esc(h.code || "—") + "</span> " + esc(h.name || "") + "</div>" +
+    '<div class="entry-sub">股票代碼 ' + esc(h.code || "—") + "・股票名稱 " + esc(h.name || "—") +
+    "・庫存股數 " + shares.toLocaleString("zh-TW") + " 股" + (where ? "・" + esc(where) : "") + "</div></div>" +
     '<span class="entry-actions">' +
     '<button data-holding-action="edit" data-id="' + h.id + '" title="編輯" aria-label="編輯持股">' + icon("pen") + "</button>" +
-    '<button data-holding-action="delete" data-id="' + h.id + '" title="刪除" aria-label="刪除持股">' + icon("trash") + "</button></span></li>";
+    '<button data-holding-action="delete" data-id="' + h.id + '" title="刪除" aria-label="刪除持股">' + icon("trash") + "</button></span></div>" +
+    '<div class="holding-grid">' +
+    '<div class="holding-field"><label class="holding-field-label" for="holding-price-' + h.id + '">現價（NT$，可改）</label>' +
+    '<input id="holding-price-' + h.id + '" class="holding-price-input" type="number" inputmode="decimal" min="0" step="0.01" ' +
+    'data-holding-price="' + h.id + '" value="' + (Number(h.currentPrice) || 0) +
+    '" aria-label="更新現價"></div>' +
+    cell("現值", fmt(st.value)) +
+    cell("成本均價", fmtPrice(h.costPrice)) +
+    cell("付出成本", fmt(st.cost)) +
+    cell("損益試算", fmtSigned(st.pnl), cls) +
+    cell("報酬率", fmtPct(st.pct), cls) +
+    "</div></li>";
+}
+
+/* 即時股價：先試證交所 MIS 即時行情（盤中最新成交）；該來源未開放跨來源讀取時，
+   瀏覽器會擋下，自動改用證交所 STOCK_DAY_ALL（上市/ETF 最近收盤，開放跨來源）
+   與櫃買中心每日行情（上櫃）。全部失敗則保留手動現價。 */
+function parsePriceNum(v) {
+  if (v == null) return null;
+  var n = Number(String(v).replace(/,/g, "").trim());
+  return isFinite(n) && n > 0 ? n : null;
+}
+function parseMisPrices(json) {
+  var out = {};
+  ((json && json.msgArray) || []).forEach(function (m) {
+    var code = String(m.c || "").trim();
+    if (!code) return;
+    var price = parsePriceNum(m.z);
+    if (price == null) {
+      var bid = parsePriceNum(String(m.b || "").split("_")[0]);
+      var ask = parsePriceNum(String(m.a || "").split("_")[0]);
+      if (bid != null && ask != null) price = (bid + ask) / 2;
+      else price = bid != null ? bid : ask;
+    }
+    if (price == null) price = parsePriceNum(m.y);
+    if (price != null) out[code] = { price: price, time: (m.d || "") + " " + (m.t || "") };
+  });
+  return out;
+}
+function parseTwseDayAllCsv(text) {
+  var out = {};
+  String(text || "").split(/\r?\n/).slice(1).forEach(function (line) {
+    var cols = line.match(/"([^"]*)"|[^,]+/g);
+    if (!cols || cols.length < 9) return;
+    cols = cols.map(function (c) { return c.replace(/^"|"$/g, "").trim(); });
+    var price = parsePriceNum(cols[8]);
+    if (cols[1] && price != null) out[cols[1]] = { price: price, time: cols[0] };
+  });
+  return out;
+}
+function parseTpexDaily(json) {
+  var out = {};
+  var tables = (json && json.tables) || [];
+  tables.forEach(function (t) {
+    (t.data || []).forEach(function (row) {
+      var price = parsePriceNum(row[2]);
+      if (row[0] && price != null) out[String(row[0]).trim()] = { price: price, time: t.date || "" };
+    });
+  });
+  return out;
+}
+function fetchWithTimeout(url, ms) {
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 8000) : null;
+  return fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+    .then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res;
+    })
+    .catch(function (err) { if (timer) clearTimeout(timer); throw err; });
+}
+var priceRefreshBusy = false;
+function refreshHoldingPrices() {
+  if (priceRefreshBusy) return;
+  var btn = document.getElementById("btn-refresh-prices");
+  var status = document.getElementById("holdings-price-status");
+  var holdings = state.holdings || [];
+  var codes = [];
+  holdings.forEach(function (h) {
+    var c = String(h.code || "").trim().toUpperCase();
+    if (c && codes.indexOf(c) < 0) codes.push(c);
+  });
+  if (!codes.length) {
+    status.textContent = "還沒有持股，先新增一檔再重新整理。";
+    return;
+  }
+  priceRefreshBusy = true;
+  btn.disabled = true;
+  btn.textContent = "抓取中…";
+  status.textContent = "正在抓取最新股價…";
+  var found = {};
+  var source = "";
+  var exCh = codes.map(function (c) {
+    return "tse_" + c.toLowerCase() + ".tw|otc_" + c.toLowerCase() + ".tw";
+  }).join("|");
+  function remaining() { return codes.filter(function (c) { return !found[c]; }); }
+  fetchWithTimeout("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" +
+      encodeURIComponent(exCh) + "&json=1&delay=0", 6000)
+    .then(function (res) { return res.json(); })
+    .then(function (json) {
+      var map = parseMisPrices(json);
+      Object.keys(map).forEach(function (c) { found[c.toUpperCase()] = map[c]; });
+      if (Object.keys(found).length) source = "證交所即時行情";
+    })
+    .catch(function () { /* MIS 未開放跨來源，改用收盤資料 */ })
+    .then(function () {
+      if (!remaining().length) return null;
+      return fetchWithTimeout("https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?response=json", 10000)
+        .then(function (res) { return res.text(); })
+        .then(function (text) {
+          var map = parseTwseDayAllCsv(text);
+          remaining().forEach(function (c) { if (map[c]) found[c] = map[c]; });
+          if (!source && Object.keys(found).length) source = "證交所最近收盤";
+        })
+        .catch(function () { /* 繼續試櫃買 */ });
+    })
+    .then(function () {
+      if (!remaining().length) return null;
+      var now = new Date();
+      var ymd = now.getFullYear() + "/" +
+        String(now.getMonth() + 1).padStart(2, "0") + "/" +
+        String(now.getDate()).padStart(2, "0");
+      return fetchWithTimeout("https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=" +
+          encodeURIComponent(ymd) + "&response=json", 10000)
+        .then(function (res) { return res.json(); })
+        .then(function (json) {
+          var map = parseTpexDaily(json);
+          remaining().forEach(function (c) { if (map[c]) found[c] = map[c]; });
+          if (Object.keys(found).length && source.indexOf("櫃買") < 0) {
+            source = source ? source + "＋櫃買收盤" : "櫃買最近收盤";
+          }
+        })
+        .catch(function () { /* 全部來源失敗，保留手動現價 */ });
+    })
+    .then(function () {
+      var okCount = 0;
+      holdings.forEach(function (h) {
+        var hit = found[String(h.code || "").trim().toUpperCase()];
+        if (hit) { h.currentPrice = hit.price; okCount++; }
+      });
+      var now = new Date();
+      var stamp = now.toLocaleString("zh-TW", { hour12: false });
+      if (okCount > 0) {
+        saveState();
+        renderAll();
+        status.textContent = "已更新 " + okCount + "/" + holdings.length +
+          " 檔（" + source + "）・" + stamp;
+        showToast("股價已更新 " + okCount + " 檔，持股現值 " + fmt(holdingsTotals().value));
+      } else {
+        status.textContent = "抓不到股價（來源未開放或網路問題），保留手動現價・" + stamp;
+        showToast("股價抓取失敗，保留手動現價");
+      }
+    })
+    .catch(function () {
+      status.textContent = "抓取失敗，保留手動現價。";
+    })
+    .then(function () {
+      priceRefreshBusy = false;
+      btn.disabled = false;
+      btn.textContent = "重新整理股價";
+    });
 }
 function renderHoldings() {
   var ht = holdingsTotals();
@@ -1475,6 +1638,7 @@ function initSecuritySearch() {
 }
 function initHoldingForm() {
   initSecuritySearch();
+  document.getElementById("btn-refresh-prices").addEventListener("click", refreshHoldingPrices);
   document.getElementById("h-cancel").addEventListener("click", resetHoldingForm);
   document.getElementById("holding-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -1517,14 +1681,14 @@ function initHoldingForm() {
     if (id) {
       var h = (state.holdings || []).find(function (x) { return x.id === id; });
       if (h) Object.assign(h, data);
-      feedback.textContent = "持股已更新：" + code + " 市值 " + fmt(shares * price);
+      feedback.textContent = "持股已更新：" + code + " 現值 " + fmt(shares * price);
     } else {
       state.holdings = state.holdings || [];
       state.holdings.push(Object.assign({ id: uid() }, data));
-      feedback.textContent = "已新增持股：" + code + " 市值 " + fmt(shares * price);
+      feedback.textContent = "已新增持股：" + code + " 現值 " + fmt(shares * price);
     }
     saveState(); renderAll(); resetHoldingForm();
-    showToast("持股市值 " + fmt(holdingsTotals().value) + "，總財產 " + fmt(totalAssets()));
+    showToast("持股現值 " + fmt(holdingsTotals().value) + "，總財產 " + fmt(totalAssets()));
   });
   /* 持股列現價 inline 快速更新：改完離開欄位即存檔重算 */
   document.body.addEventListener("change", function (ev) {
@@ -1536,7 +1700,7 @@ function initHoldingForm() {
     if (isNaN(price) || price < 0) { renderHoldings(); return; }
     h.currentPrice = price;
     saveState(); renderAll();
-    showToast(h.code + " 現價 " + fmt(price) + "，市值 " + fmt(holdingStats(h).value));
+    showToast(h.code + " 現價 " + fmtPrice(price) + "，現值 " + fmt(holdingStats(h).value));
   });
 }
 

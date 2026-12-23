@@ -421,16 +421,28 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 .holdings-totals > div { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .holdings-totals .label { font-size: 12px; color: var(--muted); letter-spacing: .1em; }
 .holdings-totals strong { font-size: 16px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
-.holdings-list li { align-items: flex-start; }
-.holding-amounts { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding-top: 2px; }
-.holding-pnl { font-size: 12px; white-space: nowrap; }
-.holding-price-label {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--muted); margin: 6px 0 0;
+.holdings-list li.holding-item {
+  display: block; padding: 12px 0;
+}
+.holding-head { display: flex; align-items: flex-start; gap: 11px; }
+.holding-code { color: var(--gold-bright); font-weight: 700; letter-spacing: .04em; }
+.holding-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px;
+  margin: 12px 0 2px 49px;
+}
+.holding-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.holding-field-label { font-size: 11px; color: var(--muted); letter-spacing: .08em; white-space: nowrap; }
+.holding-field-value {
+  font-size: 15px; font-weight: 600; letter-spacing: .01em;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .holding-price-input {
-  width: 92px; min-height: 36px; padding: 5px 8px;
-  font-size: 14px; text-align: right;
+  width: 100%; max-width: 104px; min-height: 34px; padding: 4px 8px;
+  font-size: 15px; font-weight: 600; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 380px) {
+  .holding-grid { grid-template-columns: repeat(2, 1fr); margin-left: 0; }
 }
 
 /* 持股標的單一搜尋欄（2026-12-23）：打字即跳建議，選定後顯示代號＋名稱 */
@@ -452,3 +464,8 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
   flex: none; min-width: 64px; color: var(--gold-bright);
   font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .04em;
 }
+
+.holdings-refresh-row { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; flex-wrap: wrap; }
+.holdings-refresh-row .ghost { min-height: 44px; padding: 0 18px; }
+.holdings-refresh-row .ghost[disabled] { opacity: .55; }
+#holdings-price-status { margin: 0; }
