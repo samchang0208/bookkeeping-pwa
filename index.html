@@ -69,6 +69,14 @@
         <button id="nl-submit" class="primary">入帳</button>
       </div>
       <p class="hint">打「項目 金額」自動分類，猜錯再點紀錄修正。</p>
+      <div id="nl-account-field">
+        <div class="field-label" id="nl-account-label">扣款／存款帳戶</div>
+        <div id="nl-account-grid" class="chip-grid account-chip-grid" role="group" aria-label="扣款或存款帳戶"></div>
+        <div id="nl-account-empty" class="account-empty" hidden>
+          <span>尚未設定帳戶，先新增帳戶，餘額才會自動加減。</span>
+          <button type="button" class="ghost account-setup-btn">新增帳戶</button>
+        </div>
+      </div>
       <p id="nl-feedback" class="feedback" role="status"></p>
     </div>
 
@@ -86,9 +94,12 @@
         <div class="field-label">分類</div>
         <div id="f-category-grid" class="category-grid" role="group" aria-label="分類"></div>
         <div id="f-account-field">
-          <div class="field-label">帳戶</div>
-          <div id="f-account-grid" class="chip-grid" role="group" aria-label="帳戶"></div>
-          <p id="f-account-hint" class="hint" hidden>尚未設定帳戶，可先到「設定」新增，餘額才會自動加減。</p>
+          <div class="field-label" id="f-account-label">扣款帳戶</div>
+          <div id="f-account-grid" class="chip-grid account-chip-grid" role="group" aria-label="扣款或存款帳戶"></div>
+          <div id="f-account-empty" class="account-empty" hidden>
+            <span>尚未設定帳戶，先新增帳戶，餘額才會自動加減。</span>
+            <button type="button" class="ghost account-setup-btn">新增帳戶</button>
+          </div>
         </div>
         <input type="hidden" id="f-account" value="">
         <div class="two-col">

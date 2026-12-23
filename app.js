@@ -527,38 +527,67 @@ function renderAccounts() {
   document.getElementById("accounts-empty").hidden = state.accounts.length > 0;
   renderAccountGrid();
 }
-/* 記一筆表單的帳戶選擇 chips */
-function renderAccountGrid(selected) {
-  var grid = document.getElementById("f-account-grid");
-  if (!grid) return;
-  if (selected === undefined) selected = document.getElementById("f-account").value;
-  if (selected && !accountById(selected)) selected = "";
-  if (!selected && state.accounts.length && !document.getElementById("f-id").value) {
-    selected = defaultAccountId();
-  }
-  document.getElementById("f-account").value = selected || "";
-  document.getElementById("f-account-hint").hidden = state.accounts.length > 0;
+/* 記一筆帳戶選擇：手動表單與自然語言快速記帳共用同一選擇狀態（#f-account） */
+var accountNoneChosen = false;
+function accountFieldLabel(type) {
+  return type === "income" ? "存款帳戶" : "扣款帳戶";
+}
+function buildAccountChips(grid, selected) {
   grid.innerHTML = "";
   state.accounts.forEach(function (a) {
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "chip" + (a.id === selected ? " selected" : "");
-    btn.innerHTML = accountBadgeHTML(a, true) + "<span>" + esc(a.name) + "</span>";
+    btn.className = "chip account-chip" + (a.id === selected ? " selected" : "");
+    btn.innerHTML = accountBadgeHTML(a, true) +
+      '<span class="account-chip-text"><span class="account-chip-name">' + esc(a.name) + "</span>" +
+      '<small class="account-chip-balance">餘額 ' + fmt(accountBalance(a)) + "</small></span>";
     btn.setAttribute("aria-pressed", a.id === selected ? "true" : "false");
     btn.addEventListener("click", function () { renderAccountGrid(a.id); });
     grid.appendChild(btn);
   });
   var none = document.createElement("button");
   none.type = "button";
-  none.className = "chip" + (!selected ? " selected" : "");
+  none.className = "chip account-chip-none" + (!selected ? " selected" : "");
   none.innerHTML = icon("dots") + "<span>不指定</span>";
   none.setAttribute("aria-pressed", !selected ? "true" : "false");
   none.addEventListener("click", function () { renderAccountGrid(""); });
   grid.appendChild(none);
 }
+function renderAccountGrid(selected) {
+  var explicit = arguments.length > 0;
+  if (!explicit) selected = document.getElementById("f-account").value;
+  if (selected && !accountById(selected)) selected = "";
+  if (explicit) accountNoneChosen = !selected;
+  if (!selected && state.accounts.length && !accountNoneChosen &&
+      !document.getElementById("f-id").value) {
+    selected = defaultAccountId();
+  }
+  document.getElementById("f-account").value = selected || "";
+  var hasAccounts = state.accounts.length > 0;
+  ["f", "nl"].forEach(function (prefix) {
+    var grid = document.getElementById(prefix + "-account-grid");
+    var empty = document.getElementById(prefix + "-account-empty");
+    if (grid) { grid.hidden = !hasAccounts; buildAccountChips(grid, selected); }
+    if (empty) empty.hidden = hasAccounts;
+  });
+  if (!hasAccounts) accountNoneChosen = false;
+  syncAccountFieldVisibility();
+}
 function syncAccountFieldVisibility() {
   var type = document.getElementById("f-type").value;
   document.getElementById("f-account-field").hidden = type === "company";
+  document.getElementById("f-account-label").textContent = accountFieldLabel(type);
+  updateNLAccountLabel();
+}
+/* 自然語言欄位依目前輸入推測類型，標籤跟著變存款/扣款；公司提撥不影響現金帳戶故隱藏 */
+function updateNLAccountLabel() {
+  var field = document.getElementById("nl-account-field");
+  if (!field) return;
+  var input = document.getElementById("nl-input");
+  var parsed = input && input.value ? parseNaturalLanguage(input.value) : null;
+  field.hidden = !!(parsed && parsed.type === "company");
+  document.getElementById("nl-account-label").textContent =
+    parsed ? accountFieldLabel(parsed.type) : "扣款／存款帳戶";
 }
 /* 新增/編輯帳戶的圖示選擇器 */
 var accountIconManual = false;
@@ -870,11 +899,15 @@ function switchTab(name) {
 function initAccountForm() {
   ["assets-setup-btn", "assets-manage-btn"].forEach(function (id) {
     var btn = document.getElementById(id);
-    if (btn) btn.addEventListener("click", function () {
-      switchTab("settings");
-      setTimeout(function () { document.getElementById("a-name").focus(); }, 50);
-    });
+    if (btn) btn.addEventListener("click", goAccountSetup);
   });
+  document.querySelectorAll(".account-setup-btn").forEach(function (btn) {
+    btn.addEventListener("click", goAccountSetup);
+  });
+  function goAccountSetup() {
+    switchTab("settings");
+    setTimeout(function () { document.getElementById("a-name").focus(); }, 50);
+  }
   resetAccountForm();
   document.getElementById("a-name").addEventListener("input", function (ev) {
     if (!accountIconManual) renderAccountIconGrid(recommendAccountIcon(ev.target.value));
@@ -949,6 +982,7 @@ function init() {
   document.getElementById("nl-input").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") submitNL();
   });
+  document.getElementById("nl-input").addEventListener("input", updateNLAccountLabel);
   function submitNL() {
     var input = document.getElementById("nl-input");
     var feedback = document.getElementById("nl-feedback");
@@ -957,12 +991,16 @@ function init() {
       feedback.textContent = "看不懂金額，試試「午餐 120」這種格式。";
       return;
     }
+    parsed.accountId = parsed.type === "company"
+      ? "" : document.getElementById("f-account").value;
     var entry = addEntry(parsed);
     var acct = entry.accountId ? accountById(entry.accountId) : null;
     feedback.textContent = "已入帳：" + TYPE_LABELS[entry.type] + "・" + entry.category +
       " " + fmt(entry.amount) + "（" + entry.note + "）" +
-      (acct ? "，帳戶：" + acct.name + " 餘額 " + fmt(accountBalance(acct)) : "");
+      (acct ? "，" + accountFieldLabel(entry.type) + "：" + acct.name +
+        "，餘額 " + fmt(accountBalance(acct)) : "");
     input.value = "";
+    updateNLAccountLabel();
   }
 
 
@@ -1007,7 +1045,10 @@ function init() {
     }
     resetForm();
     switchTab("home");
-    showToast((id ? "已更新：" : "已入帳：") + TYPE_LABELS[data.type] + "・" + data.category + " " + fmt(data.amount));
+    var savedAcct = data.accountId ? accountById(data.accountId) : null;
+    showToast((id ? "已更新：" : "已入帳：") + TYPE_LABELS[data.type] + "・" + data.category + " " + fmt(data.amount) +
+      (savedAcct ? "，" + accountFieldLabel(data.type) + " " + savedAcct.name +
+        " 餘額 " + fmt(accountBalance(savedAcct)) : ""));
   });
   document.getElementById("f-cancel").addEventListener("click", resetForm);
 
