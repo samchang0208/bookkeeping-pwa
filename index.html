@@ -192,6 +192,13 @@
         <div class="field-label">帳戶圖示</div>
         <div id="a-icon-grid" class="category-grid account-icon-grid" role="group" aria-label="帳戶圖示"></div>
         <input type="hidden" id="a-icon" value="wallet">
+        <div id="a-bank-field" hidden>
+          <div class="field-label">選擇銀行（台灣）</div>
+          <input id="a-bank-search" type="search" placeholder="搜尋銀行，例如：合庫、玉山、郵局" autocomplete="off">
+          <div id="a-bank-list" class="bank-list" role="listbox" aria-label="台灣銀行"></div>
+          <p id="a-bank-empty" class="hint" hidden>找不到符合的銀行，換個關鍵字試試。</p>
+        </div>
+        <input type="hidden" id="a-bank" value="">
         <div class="form-actions account-form-actions">
           <button type="submit" class="primary" id="a-submit">新增帳戶</button>
           <button type="button" id="a-cancel" class="ghost" hidden>取消編輯</button>

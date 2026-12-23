@@ -105,6 +105,74 @@ function accountIconName(account) {
   if (account && account.icon && ICON_PATHS[account.icon]) return account.icon;
   return recommendAccountIcon(account && account.name);
 }
+
+/* 台灣銀行清單：[id, 名稱, 字徽, 搜尋關鍵字]。字徽為黑金主題的金色字徽，
+   作為 logo 呈現（不使用各銀行商標圖檔，離線可用）。 */
+var TAIWAN_BANKS = [
+  ["bot", "臺灣銀行", "臺", "台灣銀行 台銀 bot"],
+  ["landbank", "土地銀行", "土", "土銀 land bank"],
+  ["tcb", "合庫銀行", "合", "合庫 合作金庫 合作金庫銀行 tcb"],
+  ["firstbank", "第一銀行", "一", "一銀 第一商銀 first"],
+  ["hncb", "華南銀行", "華", "華銀 華南商銀 hncb"],
+  ["chb", "彰化銀行", "彰", "彰銀 chb"],
+  ["scsb", "上海商業儲蓄銀行", "上", "上海商銀 上銀 scsb"],
+  ["fubon", "台北富邦銀行", "富", "富邦 北富邦 fubon"],
+  ["cathay", "國泰世華銀行", "國", "國泰 cathay"],
+  ["bok", "高雄銀行", "高", "高銀 bok"],
+  ["megabank", "兆豐銀行", "兆", "兆豐商銀 mega"],
+  ["citibank", "花旗銀行（台灣）", "花", "花旗 citi citibank"],
+  ["obank", "王道銀行", "王", "王道 o-bank obank"],
+  ["tbb", "台灣中小企業銀行", "企", "台灣企銀 企銀 tbb"],
+  ["sc", "渣打銀行（台灣）", "渣", "渣打 standard chartered"],
+  ["tcbbank", "台中銀行", "中", "台中商銀 tcbbank"],
+  ["ktb", "京城銀行", "京", "京城 ktb"],
+  ["hsbc", "匯豐銀行（台灣）", "匯", "匯豐 hsbc"],
+  ["mizuho", "瑞穗銀行", "瑞", "瑞穗 mizuho"],
+  ["boa", "美國銀行", "美", "美銀 bank of america boa"],
+  ["bnp", "法國巴黎銀行", "巴", "法巴 bnp paribas"],
+  ["bbl", "泰國盤谷銀行", "盤", "盤谷 bangkok bank"],
+  ["metrobank", "菲律賓首都銀行", "首", "首都 metrobank"],
+  ["sbi", "印度國家銀行", "印", "印度 sbi"],
+  ["skbank", "新光銀行", "新", "新光 skbank"],
+  ["sunnybank", "陽信銀行", "陽", "陽信 sunny"],
+  ["cota", "三信商業銀行", "三", "三信 cota"],
+  ["bop", "板信商業銀行", "板", "板信 bop"],
+  ["hwatai", "華泰銀行", "泰", "華泰 hwatai"],
+  ["taipeistar", "瑞興銀行", "興", "瑞興 taipei star"],
+  ["ubot", "聯邦銀行", "聯", "聯邦 ubot"],
+  ["feib", "遠東國際商業銀行", "遠", "遠東商銀 feib"],
+  ["yuantabank", "元大銀行", "元", "元大 yuanta"],
+  ["sinopac", "永豐銀行", "永", "永豐 sinopac"],
+  ["esun", "玉山銀行", "玉", "玉山 esun e.sun"],
+  ["kgibank", "凱基銀行", "凱", "凱基 kgi"],
+  ["dbs", "星展銀行（台灣）", "星", "星展 dbs"],
+  ["taishin", "台新銀行", "新", "台新 taishin richart"],
+  ["entie", "安泰銀行", "安", "安泰 entie"],
+  ["ctbc", "中國信託銀行", "信", "中信 中國信託 ctbc"],
+  ["nextbank", "將來銀行", "將", "將來 next bank"],
+  ["linebank", "LINE Bank（連線商業銀行）", "L", "line bank 連線"],
+  ["rakuten", "樂天國際商業銀行", "樂", "樂天 rakuten"],
+  ["eximbank", "中國輸出入銀行", "輸", "輸出入 exim"],
+  ["agribank", "全國農業金庫", "農", "農業金庫 agribank"],
+  ["post", "郵局（中華郵政）", "郵", "郵局 中華郵政 post"],
+  ["farmers", "農會／漁會", "農", "農會 漁會 信用部"],
+  ["creditunion", "信用合作社", "信", "信合社 信用合作社"]
+];
+function bankById(id) {
+  return TAIWAN_BANKS.find(function (b) { return b[0] === id; }) || null;
+}
+function bankBadgeHTML(bank, small) {
+  if (!bank) return "";
+  return '<span class="bank-badge' + (small ? " small" : "") + '" aria-hidden="true">' +
+    esc(bank[2]) + "</span>";
+}
+/* 帳戶徽章：選了銀行顯示金色字徽，否則顯示帳戶圖示 */
+function accountBadgeHTML(account, small) {
+  var bank = account && account.bank ? bankById(account.bank) : null;
+  if (bank) return bankBadgeHTML(bank, small);
+  return icon(accountIconName(account));
+}
+
 function normalizeAccounts(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(function (a) { return a && typeof a.name === "string" && a.name.trim(); })
@@ -113,7 +181,8 @@ function normalizeAccounts(list) {
         id: a.id || uid(),
         name: a.name.trim(),
         initialBalance: Number(a.initialBalance) || 0,
-        icon: (a.icon && ICON_PATHS[a.icon]) ? a.icon : recommendAccountIcon(a.name)
+        icon: (a.icon && ICON_PATHS[a.icon]) ? a.icon : recommendAccountIcon(a.name),
+        bank: (a.bank && bankById(a.bank)) ? a.bank : ""
       };
     });
 }
@@ -375,9 +444,13 @@ function accountRow(a, withActions) {
       '<button data-account-action="edit" data-id="' + a.id + '" title="編輯" aria-label="編輯帳戶">' + icon("pen") + "</button>" +
       '<button data-account-action="delete" data-id="' + a.id + '" title="刪除" aria-label="刪除帳戶">' + icon("trash") + "</button></span>"
     : "";
-  return '<li><span class="entry-icon">' + icon(accountIconName(a)) + '</span>' +
-    '<div class="entry-main"><div class="entry-title">' + esc(a.name) + "</div>" + sub + "</div>" +
-    '<span class="entry-amount' + (balance < 0 ? " expense" : "") + '">' + fmt(balance) + "</span>" +
+  var isBank = !!(a.bank && bankById(a.bank));
+  var amountText = isBank
+    ? Math.round(balance).toLocaleString("zh-TW") : fmt(balance);
+  return '<li><span class="entry-icon">' + accountBadgeHTML(a) + '</span>' +
+    '<div class="entry-main"><div class="entry-title">' + esc(a.name) +
+    (isBank ? "：" : "") + "</div>" + sub + "</div>" +
+    '<span class="entry-amount' + (balance < 0 ? " expense" : "") + '">' + amountText + "</span>" +
     actions + "</li>";
 }
 function renderAssets() {
@@ -411,7 +484,7 @@ function renderAccountGrid(selected) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "chip" + (a.id === selected ? " selected" : "");
-    btn.innerHTML = icon(accountIconName(a)) + "<span>" + esc(a.name) + "</span>";
+    btn.innerHTML = accountBadgeHTML(a, true) + "<span>" + esc(a.name) + "</span>";
     btn.setAttribute("aria-pressed", a.id === selected ? "true" : "false");
     btn.addEventListener("click", function () { renderAccountGrid(a.id); });
     grid.appendChild(btn);
@@ -430,6 +503,49 @@ function syncAccountFieldVisibility() {
 }
 /* 新增/編輯帳戶的圖示選擇器 */
 var accountIconManual = false;
+function syncBankFieldVisibility() {
+  var isBank = document.getElementById("a-icon").value === "landmark";
+  document.getElementById("a-bank-field").hidden = !isBank;
+  if (isBank) renderBankSelector(document.getElementById("a-bank-search").value);
+}
+function renderBankSelector(filter) {
+  var q = String(filter || "").trim().toLowerCase();
+  var selected = document.getElementById("a-bank").value;
+  var list = document.getElementById("a-bank-list");
+  list.innerHTML = "";
+  var shown = 0;
+  TAIWAN_BANKS.forEach(function (bank) {
+    var hay = (bank[1] + " " + bank[3]).toLowerCase();
+    if (q && hay.indexOf(q) === -1) return;
+    shown++;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bank-option" + (bank[0] === selected ? " selected" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", bank[0] === selected ? "true" : "false");
+    btn.innerHTML = bankBadgeHTML(bank) + "<span>" + esc(bank[1]) + "</span>";
+    btn.addEventListener("click", function () { selectBank(bank[0]); });
+    list.appendChild(btn);
+  });
+  document.getElementById("a-bank-empty").hidden = shown > 0;
+}
+function selectBank(bankId) {
+  var bank = bankById(bankId);
+  if (!bank) return;
+  var prev = bankById(document.getElementById("a-bank").value);
+  document.getElementById("a-bank").value = bankId;
+  accountIconManual = true;
+  document.getElementById("a-icon").value = "landmark";
+  /* 名稱自動帶入銀行名；已有自訂後綴（如「銀行名-薪轉」）換銀行時保留後綴 */
+  var nameInput = document.getElementById("a-name");
+  var current = nameInput.value.trim();
+  if (!current || TAIWAN_BANKS.some(function (b) { return b[1] === current; })) {
+    nameInput.value = bank[1];
+  } else if (prev && current.indexOf(prev[1]) === 0) {
+    nameInput.value = bank[1] + current.slice(prev[1].length);
+  }
+  renderAccountIconGrid("landmark");
+}
 function renderAccountIconGrid(selected) {
   if (selected) document.getElementById("a-icon").value = selected;
   var current = document.getElementById("a-icon").value;
@@ -443,14 +559,18 @@ function renderAccountIconGrid(selected) {
     btn.setAttribute("aria-pressed", opt[0] === current ? "true" : "false");
     btn.addEventListener("click", function () {
       accountIconManual = true;
+      if (opt[0] !== "landmark") document.getElementById("a-bank").value = "";
       renderAccountIconGrid(opt[0]);
     });
     grid.appendChild(btn);
   });
+  syncBankFieldVisibility();
 }
 function resetAccountForm() {
   document.getElementById("account-form").reset();
   document.getElementById("a-id").value = "";
+  document.getElementById("a-bank").value = "";
+  document.getElementById("a-bank-search").value = "";
   accountIconManual = false;
   renderAccountIconGrid("wallet");
   document.getElementById("account-form-title").textContent = "新增帳戶";
@@ -466,7 +586,9 @@ function editAccount(id) {
   /* 編輯欄位顯示目前餘額，存檔時反推起始金額，符合直覺 */
   document.getElementById("a-balance").value = Math.round(accountBalance(a));
   accountIconManual = true;
-  renderAccountIconGrid(accountIconName(a));
+  document.getElementById("a-bank").value = (a.bank && bankById(a.bank)) ? a.bank : "";
+  document.getElementById("a-bank-search").value = "";
+  renderAccountIconGrid(a.bank ? "landmark" : accountIconName(a));
   document.getElementById("account-form-title").textContent = "編輯帳戶";
   document.getElementById("a-submit").textContent = "儲存修改";
   document.getElementById("a-cancel").hidden = false;
@@ -680,6 +802,13 @@ function switchTab(name) {
   document.querySelectorAll(".tab-panel").forEach(function (p) {
     p.classList.toggle("active", p.id === "tab-" + name);
   });
+  document.querySelectorAll(".tab-bar button").forEach(function (b) {
+    b.classList.toggle("active", b.dataset.tab === name);
+  });
+  window.scrollTo(0, 0);
+}
+
+function initAccountForm() {
   ["assets-setup-btn", "assets-manage-btn"].forEach(function (id) {
     var btn = document.getElementById(id);
     if (btn) btn.addEventListener("click", function () {
@@ -692,6 +821,9 @@ function switchTab(name) {
     if (!accountIconManual) renderAccountIconGrid(recommendAccountIcon(ev.target.value));
   });
   document.getElementById("a-cancel").addEventListener("click", resetAccountForm);
+  document.getElementById("a-bank-search").addEventListener("input", function (ev) {
+    renderBankSelector(ev.target.value);
+  });
   document.getElementById("account-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var id = document.getElementById("a-id").value;
@@ -703,6 +835,8 @@ function switchTab(name) {
       return;
     }
     var iconName = document.getElementById("a-icon").value;
+    var bankId = iconName === "landmark" ? document.getElementById("a-bank").value : "";
+    if (bankId && !bankById(bankId)) bankId = "";
     if (id) {
       var a = accountById(id);
       if (a) {
@@ -710,10 +844,11 @@ function switchTab(name) {
         a.name = name;
         a.initialBalance = balance - effects;
         a.icon = iconName;
+        a.bank = bankId;
       }
       feedback.textContent = "帳戶已更新：" + name + " " + fmt(balance);
     } else {
-      var created = { id: uid(), name: name, initialBalance: balance, icon: iconName };
+      var created = { id: uid(), name: name, initialBalance: balance, icon: iconName, bank: bankId };
       state.accounts.push(created);
       if (!state.defaultAccountId) state.defaultAccountId = created.id;
       feedback.textContent = "已新增帳戶：" + name + " " + fmt(balance);
@@ -721,10 +856,6 @@ function switchTab(name) {
     saveState(); renderAll(); resetAccountForm();
     showToast("總財產 " + fmt(totalAssets()));
   });
-  document.querySelectorAll(".tab-bar button").forEach(function (b) {
-    b.classList.toggle("active", b.dataset.tab === name);
-  });
-  window.scrollTo(0, 0);
 }
 
 function init() {
@@ -739,6 +870,7 @@ function init() {
   document.querySelectorAll(".tab-bar button").forEach(function (b) {
     b.addEventListener("click", function () { switchTab(b.dataset.tab); });
   });
+  initAccountForm();
 
   var tagsBox = document.getElementById("f-tags");
   PROJECT_TAGS.forEach(function (tag) {
