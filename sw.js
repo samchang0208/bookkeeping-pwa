@@ -1,6 +1,6 @@
 "use strict";
 /* 離線快取：相對路徑，GitHub Pages 子路徑也能用。改版時 bump CACHE 名稱。 */
-var CACHE = "bookkeeping-pwa-v23";
+var CACHE = "bookkeeping-pwa-v24";
 var ASSETS = [
   ".",
   "index.html",
@@ -32,7 +32,7 @@ self.addEventListener("fetch", function (event) {
   /* Network-first：有網路時永遠拿最新版（避免舊 index.html / 舊 icon 被快取擋住），
      離線時才用快取，記帳功能照常可用。 */
   event.respondWith(
-    fetch(event.request).then(function (res) {
+    fetch(event.request, { cache: "no-cache" }).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (cache) { cache.put(event.request, copy); });
