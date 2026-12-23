@@ -346,15 +346,44 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 .account-list .entry-icon .account-badge .icon { width: 24px; height: 24px; }
 
 /* ---------- 記帳帳戶選擇（扣款/存款，2026-12-23） ---------- */
-.account-chip-grid { gap: 8px; }
+/* 帳戶多時單列橫向捲動，不換行（2026-12-23） */
+.account-chip-grid {
+  flex-wrap: nowrap; gap: 8px;
+  overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px;
+  padding: 2px 2px 6px;
+}
+.account-chip-grid::-webkit-scrollbar { display: none; }
+/* 邊緣漸層提示還有更多帳戶（JS 依捲動位置加 class） */
+.account-chip-grid.can-scroll-right {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+}
+.account-chip-grid.can-scroll-left {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 100%);
+}
+.account-chip-grid.can-scroll-left.can-scroll-right {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+}
 .account-chip-grid[hidden] { display: none; }
 .account-chip {
+  flex: 0 0 auto; min-width: 150px; max-width: 220px;
+  scroll-snap-align: start;
   min-height: 52px; padding: 7px 14px 7px 9px; border-radius: 10px;
   text-align: left;
 }
-.account-chip-text { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
-.account-chip-name { font-size: 14px; }
-.account-chip-balance { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+.account-chip-text { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; min-width: 0; }
+.account-chip-name {
+  font-size: 14px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.account-chip-balance { font-size: 11px; color: var(--muted); letter-spacing: .02em; white-space: nowrap; }
 .account-chip.selected .account-chip-balance { color: rgba(23, 18, 4, .72); }
 .account-empty {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

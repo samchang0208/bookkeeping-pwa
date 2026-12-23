@@ -542,15 +542,49 @@ function buildAccountChips(grid, selected) {
     grid.appendChild(btn);
   });
 }
+/* 橫向捲動邊緣漸層：依捲動位置標記左右是否還有更多帳戶 */
+function updateAccountGridFade() {
+  var grid = document.getElementById("entry-account-grid");
+  if (!grid) return;
+  var max = grid.scrollWidth - grid.clientWidth;
+  grid.classList.toggle("can-scroll-left", max > 4 && grid.scrollLeft > 4);
+  grid.classList.toggle("can-scroll-right", max > 4 && grid.scrollLeft < max - 4);
+}
+/* 選中的 chip 若不在可視範圍，橫向捲到看得見（只捲選擇器本身，不捲頁面） */
+function scrollSelectedAccountChip(behavior) {
+  var grid = document.getElementById("entry-account-grid");
+  if (!grid || grid.hidden || !grid.clientWidth) return;
+  var chip = grid.querySelector(".account-chip.selected");
+  if (!chip) { updateAccountGridFade(); return; }
+  var gridRect = grid.getBoundingClientRect();
+  var chipRect = chip.getBoundingClientRect();
+  if (chipRect.left < gridRect.left || chipRect.right > gridRect.right) {
+    var target = grid.scrollLeft + (chipRect.left - gridRect.left) -
+      (grid.clientWidth - chip.offsetWidth) / 2;
+    grid.scrollTo({ left: Math.max(0, target), behavior: behavior || "auto" });
+  }
+  updateAccountGridFade();
+}
 function renderAccountGrid(selected) {
-  if (arguments.length === 0) selected = document.getElementById("f-account").value;
+  var prevSelected = document.getElementById("f-account").value;
+  if (arguments.length === 0) selected = prevSelected;
   /* 必選帳戶：未選/舊紀錄無帳戶/帳戶已刪除時，自動選上次使用（或第一個）帳戶 */
   if (!selected || !accountById(selected)) selected = defaultAccountId();
   document.getElementById("f-account").value = selected || "";
   var hasAccounts = state.accounts.length > 0;
   var grid = document.getElementById("entry-account-grid");
   var empty = document.getElementById("entry-account-empty");
-  if (grid) { grid.hidden = !hasAccounts; buildAccountChips(grid, selected); }
+  if (grid) {
+    var prevScrollLeft = grid.scrollLeft;
+    grid.hidden = !hasAccounts;
+    buildAccountChips(grid, selected);
+    /* 重建 chips 會重置捲動位置，還原後再視需要捲到選中 chip */
+    grid.scrollLeft = prevScrollLeft;
+    updateAccountGridFade();
+    if (selected && selected !== prevSelected) {
+      requestAnimationFrame(function () { scrollSelectedAccountChip("smooth"); });
+    }
+  }
   if (empty) empty.hidden = hasAccounts;
   syncAccountFieldVisibility();
 }
@@ -878,6 +912,10 @@ function switchTab(name) {
     b.classList.toggle("active", b.dataset.tab === name);
   });
   window.scrollTo(0, 0);
+  /* 進入記一筆頁時，確保選中的帳戶 chip 在橫向捲動可視範圍內 */
+  if (name === "add") {
+    requestAnimationFrame(function () { scrollSelectedAccountChip("auto"); });
+  }
 }
 
 function initAccountForm() {
@@ -946,6 +984,11 @@ function init() {
   document.querySelectorAll(".tab-bar button").forEach(function (b) {
     b.addEventListener("click", function () { switchTab(b.dataset.tab); });
   });
+  var accountGrid = document.getElementById("entry-account-grid");
+  if (accountGrid) {
+    accountGrid.addEventListener("scroll", updateAccountGridFade, { passive: true });
+  }
+  window.addEventListener("resize", updateAccountGridFade);
   initAccountForm();
 
   var tagsBox = document.getElementById("f-tags");
