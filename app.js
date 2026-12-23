@@ -340,7 +340,7 @@ function normalizeAccounts(list) {
     });
 }
 
-/* 持股：選完標的後填庫存股數與成本均價，現價手動更新；券商自由填寫（舊資料的 accountId 仍保留顯示） */
+/* 持股：選完標的後填庫存股數與成本均價；現價依重新整理抓取為準、不可手動修改（新增後未抓取前暫以成本均價計算，編輯同標的保留已抓取現價）；券商自由填寫（舊資料的 accountId 仍保留顯示） */
 function normalizeHoldings(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(function (h) {
@@ -682,10 +682,7 @@ function holdingRow(h) {
     '<button data-holding-action="edit" data-id="' + h.id + '" title="編輯" aria-label="編輯持股">' + icon("pen") + "</button>" +
     '<button data-holding-action="delete" data-id="' + h.id + '" title="刪除" aria-label="刪除持股">' + icon("trash") + "</button></span></div>" +
     '<div class="holding-grid">' +
-    '<div class="holding-field"><label class="holding-field-label" for="holding-price-' + h.id + '">現價（NT$，可改）</label>' +
-    '<input id="holding-price-' + h.id + '" class="holding-price-input" type="number" inputmode="decimal" min="0" step="0.01" ' +
-    'data-holding-price="' + h.id + '" value="' + (Number(h.currentPrice) || 0) +
-    '" aria-label="更新現價"></div>' +
+    cell("現價", fmtPrice(h.currentPrice)) +
     cell("現值", fmt(st.value)) +
     cell("成本均價", fmtPrice(h.costPrice)) +
     cell("付出成本", fmt(st.cost)) +
@@ -696,7 +693,7 @@ function holdingRow(h) {
 
 /* 即時股價：先試證交所 MIS 即時行情（盤中最新成交）；該來源未開放跨來源讀取時，
    瀏覽器會擋下，自動改用證交所 STOCK_DAY_ALL（上市/ETF 最近收盤，開放跨來源）
-   與櫃買中心每日行情（上櫃）。全部失敗則保留手動現價。 */
+   與櫃買中心每日行情（上櫃）。全部失敗則保留目前現價。 */
 function parsePriceNum(v) {
   if (v == null) return null;
   var n = Number(String(v).replace(/,/g, "").trim());
@@ -813,7 +810,7 @@ function refreshHoldingPrices() {
             source = source ? source + "＋櫃買收盤" : "櫃買最近收盤";
           }
         })
-        .catch(function () { /* 全部來源失敗，保留手動現價 */ });
+        .catch(function () { /* 全部來源失敗，保留目前現價 */ });
     })
     .then(function () {
       var okCount = 0;
@@ -830,12 +827,12 @@ function refreshHoldingPrices() {
           " 檔（" + source + "）・" + stamp;
         showToast("股價已更新 " + okCount + " 檔，持股現值 " + fmt(holdingsTotals().value));
       } else {
-        status.textContent = "抓不到股價（來源未開放或網路問題），保留手動現價・" + stamp;
-        showToast("股價抓取失敗，保留手動現價");
+        status.textContent = "抓不到股價（來源未開放或網路問題），保留目前現價・" + stamp;
+        showToast("股價抓取失敗，保留目前現價");
       }
     })
     .catch(function () {
-      status.textContent = "抓取失敗，保留手動現價。";
+      status.textContent = "抓取失敗，保留目前現價。";
     })
     .then(function () {
       priceRefreshBusy = false;
@@ -848,8 +845,8 @@ function renderHoldings() {
   document.getElementById("holdings-total-value").textContent = fmt(ht.value);
   document.getElementById("holdings-total-cost").textContent = fmt(ht.cost);
   var pnlEl = document.getElementById("holdings-total-pnl");
-  pnlEl.textContent = fmtSigned(ht.pnl) + "（" +
-    fmtPct(ht.cost > 0 ? ht.pnl / ht.cost * 100 : null) + "）";
+  pnlEl.innerHTML = "<span>" + fmtSigned(ht.pnl) + '</span> <span class="holdings-total-pct">（' +
+    fmtPct(ht.cost > 0 ? ht.pnl / ht.cost * 100 : null) + "）</span>";
   pnlEl.className = ht.pnl > 0 ? "income" : (ht.pnl < 0 ? "expense" : "");
   document.getElementById("holdings-list").innerHTML =
     (state.holdings || []).map(holdingRow).join("");
@@ -1520,7 +1517,6 @@ function editHolding(id) {
   hideSecurityResults();
   document.getElementById("h-shares").value = h.shares;
   document.getElementById("h-cost").value = h.costPrice;
-  document.getElementById("h-price").value = h.currentPrice;
   /* 舊資料若關聯證券帳戶，把帳戶名稱帶入券商欄，存檔後改以券商文字保存 */
   var legacyAcct = h.accountId ? accountById(h.accountId) : null;
   document.getElementById("h-broker").value = h.broker || (legacyAcct ? legacyAcct.name : "");
@@ -1650,8 +1646,6 @@ function initHoldingForm() {
     var costRaw = document.getElementById("h-cost").value.trim();
     var shares = Number(sharesRaw);
     var cost = Number(costRaw);
-    var priceRaw = document.getElementById("h-price").value.trim();
-    var price = priceRaw === "" ? cost : Number(priceRaw);
     if (!code) {
       feedback.textContent = "請先在搜尋欄打代號或名稱，並從清單點選標的。";
       document.getElementById("h-search").focus();
@@ -1667,20 +1661,18 @@ function initHoldingForm() {
       document.getElementById("h-cost").focus();
       return;
     }
-    if (isNaN(price) || price < 0) {
-      feedback.textContent = "現價不可小於 0，留空則以成本均價計算。";
-      document.getElementById("h-price").focus();
-      return;
-    }
+    var id = document.getElementById("h-id").value;
+    var existing = id ? (state.holdings || []).find(function (x) { return x.id === id; }) : null;
+    /* 現價不可手動改：編輯同一標的保留已抓取現價；新增或換標的先以成本均價計算，按重新整理後更新 */
+    var price = (existing && String(existing.code || "").toUpperCase() === code)
+      ? (Number(existing.currentPrice) || 0) : cost;
     var data = {
       code: code, name: name, shares: shares, costPrice: cost, currentPrice: price,
       accountId: "",
       broker: document.getElementById("h-broker").value.trim()
     };
-    var id = document.getElementById("h-id").value;
     if (id) {
-      var h = (state.holdings || []).find(function (x) { return x.id === id; });
-      if (h) Object.assign(h, data);
+      if (existing) Object.assign(existing, data);
       feedback.textContent = "持股已更新：" + code + " 現值 " + fmt(shares * price);
     } else {
       state.holdings = state.holdings || [];
@@ -1689,18 +1681,6 @@ function initHoldingForm() {
     }
     saveState(); renderAll(); resetHoldingForm();
     showToast("持股現值 " + fmt(holdingsTotals().value) + "，總財產 " + fmt(totalAssets()));
-  });
-  /* 持股列現價 inline 快速更新：改完離開欄位即存檔重算 */
-  document.body.addEventListener("change", function (ev) {
-    var input = ev.target.closest ? ev.target.closest("[data-holding-price]") : null;
-    if (!input) return;
-    var h = (state.holdings || []).find(function (x) { return x.id === input.dataset.holdingPrice; });
-    if (!h) return;
-    var price = Number(input.value);
-    if (isNaN(price) || price < 0) { renderHoldings(); return; }
-    h.currentPrice = price;
-    saveState(); renderAll();
-    showToast(h.code + " 現價 " + fmtPrice(price) + "，現值 " + fmt(holdingStats(h).value));
   });
 }
 
