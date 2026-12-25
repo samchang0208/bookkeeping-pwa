@@ -342,6 +342,28 @@ function normalizeAccounts(list) {
 }
 
 /* 持股：選完標的後填庫存股數與成本均價；現價依重新整理抓取為準、不可手動修改（新增後未抓取前暫以成本均價計算，編輯同標的保留已抓取現價）；券商自由填寫（舊資料的 accountId 仍保留顯示） */
+function normalizeEntries(list) {
+  if (!Array.isArray(list)) return [];
+  var seen = {};
+  return list.filter(function (e) { return e && typeof e === "object"; }).map(function (e) {
+    var type = TYPE_LABELS[e.type] ? e.type : "expense";
+    var cats = CATEGORIES[type] || [];
+    var id = typeof e.id === "string" && e.id && !seen[e.id] ? e.id : uid();
+    seen[id] = true;
+    return {
+      id: id,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") ? e.date : todayStr(),
+      type: type,
+      category: cats.indexOf(e.category) !== -1 ? e.category : (cats[cats.length - 1] || ""),
+      amount: Math.abs(Number(e.amount) || 0),
+      note: String(e.note || ""),
+      necessity: e.necessity === "必要" || e.necessity === "想要" ? e.necessity : "",
+      tags: Array.isArray(e.tags) ? e.tags.filter(function (t) { return typeof t === "string"; }) : [],
+      accountId: type === "company" ? "" : (typeof e.accountId === "string" ? e.accountId : ""),
+      createdAt: Number(e.createdAt) || 0
+    };
+  });
+}
 function normalizeHoldings(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(function (h) {
@@ -442,6 +464,7 @@ function loadState() {
     if (raw) {
       var parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.entries)) {
+        parsed.entries = normalizeEntries(parsed.entries);
         parsed.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
         parsed.accounts = normalizeAccounts(parsed.accounts);
         parsed.holdings = normalizeHoldings(parsed.holdings);
@@ -455,7 +478,11 @@ function loadState() {
   return { entries: [], accounts: [], holdings: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
 }
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    if (typeof showToast === "function") showToast("儲存失敗：裝置儲存空間可能已滿，請先匯出備份。");
+  }
 }
 function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -468,7 +495,8 @@ function todayStr(d) {
 }
 function monthStr(d) { return todayStr(d).slice(0, 7); }
 function fmt(n) {
-  return "NT$" + Math.round(n).toLocaleString("zh-TW");
+  var v = Math.round(Number(n) || 0);
+  return (v < 0 ? "-NT$" : "NT$") + Math.abs(v).toLocaleString("zh-TW");
 }
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -570,7 +598,11 @@ function parseNaturalLanguage(text) {
     var hit = rule[0].some(function (kw) { return lower.indexOf(kw.toLowerCase()) !== -1; });
     if (hit) { type = rule[1]; category = rule[2]; break; }
   }
-  var note = raw.replace(amountMatch[0], "").trim();
+  var rawMatches = Array.from(raw.matchAll(/[\d,]+(?:\.\d+)?\s*(?:萬|千|k|K)?/g));
+  var lastRaw = rawMatches.length ? rawMatches[rawMatches.length - 1] : null;
+  var note = lastRaw
+    ? (raw.slice(0, lastRaw.index) + raw.slice(lastRaw.index + lastRaw[0].length)).trim()
+    : raw;
   return { type: type, category: category, amount: amount, note: note || category };
 }
 
@@ -610,7 +642,7 @@ function planStats(now) {
   var reserveTotal = sum(state.entries, "transfer", "存預備金");
   var year = String(now.getFullYear());
   var reserveThisYear = state.entries.reduce(function (acc, e) {
-    return acc + (e.type === "transfer" && e.category === "存預備金" && e.date.slice(0, 4) === year
+    return acc + (e.type === "transfer" && e.category === "存預備金" && (e.date || "").slice(0, 4) === year
       ? Number(e.amount) || 0 : 0);
   }, 0);
   var trustOwn = sum(state.entries, "transfer", "持股信託自提");
@@ -830,8 +862,9 @@ function refreshHoldingPrices() {
         .then(function (res) { return res.json(); })
         .then(function (json) {
           var map = parseTpexDaily(json);
-          remaining().forEach(function (c) { if (map[c]) found[c] = map[c]; });
-          if (Object.keys(found).length && source.indexOf("櫃買") < 0) {
+          var added = 0;
+          remaining().forEach(function (c) { if (map[c]) { found[c] = map[c]; added++; } });
+          if (added && source.indexOf("櫃買") < 0) {
             source = source ? source + "＋櫃買收盤" : "櫃買最近收盤";
           }
         })
@@ -1101,7 +1134,7 @@ function editAccount(id) {
   document.getElementById("a-id").value = a.id;
   document.getElementById("a-name").value = a.name;
   /* 編輯欄位顯示目前餘額，存檔時反推起始金額，符合直覺 */
-  document.getElementById("a-balance").value = Math.round(accountBalance(a));
+  document.getElementById("a-balance").value = accountBalance(a);
   accountIconManual = true;
   document.getElementById("a-bank").value = (a.bank && bankById(a.bank)) ? a.bank : "";
   document.getElementById("a-bank-search").value = "";
@@ -1952,7 +1985,7 @@ function init() {
 
   document.getElementById("settings-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var num = function (id) { return Number(document.getElementById(id).value) || 0; };
+    var num = function (id) { return Math.max(0, Number(document.getElementById(id).value) || 0); };
     state.settings = {
       salary: num("s-salary"), household: num("s-household"), etf: num("s-etf"),
       trustOwn: num("s-trust-own"), trustCompany: num("s-trust-company"),
@@ -1986,7 +2019,7 @@ function init() {
       var data = JSON.parse(text);
       if (!data || !Array.isArray(data.entries)) throw new Error("格式不符");
       if (!confirm("匯入將覆蓋目前 " + state.entries.length + " 筆紀錄，確定？")) return;
-      state.entries = data.entries;
+      state.entries = normalizeEntries(data.entries);
       state.accounts = normalizeAccounts(data.accounts);
       state.holdings = normalizeHoldings(data.holdings);
       state.defaultAccountId = state.accounts.some(function (a) { return a.id === data.defaultAccountId; })
@@ -2004,6 +2037,7 @@ function init() {
   document.getElementById("btn-clear").addEventListener("click", function () {
     if (!confirm("確定清除全部紀錄與設定？此動作無法復原。")) return;
     state = { entries: [], accounts: [], holdings: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+    expandedHoldingId = "";
     saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm();
   });
 
