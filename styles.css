@@ -566,3 +566,30 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 .goal-quick input { flex: 1 1 auto; min-width: 0; }
 .goal-quick .ghost { flex: none; }
 #goal-form .form-actions { margin-top: 18px; }
+
+/* 每月定期收入/支出（2026-12-25）：記一筆頁設定、首頁顯示 */
+.recurring-card { padding-top: 8px; padding-bottom: 8px; }
+.recurring-card[open] { padding-bottom: 18px; }
+.recurring-card > summary {
+  min-height: 44px; display: flex; align-items: center; gap: 9px;
+  cursor: pointer; list-style: none;
+  font-family: "Songti TC", "Noto Serif TC", serif;
+  font-size: 16px; letter-spacing: .18em; font-weight: 600; color: var(--gold-bright);
+}
+.recurring-card > summary::-webkit-details-marker { display: none; }
+.recurring-card > summary .icon { width: 19px; height: 19px; color: var(--gold); }
+.recurring-card > summary::after { content: "＋"; margin-left: auto; color: var(--gold); }
+.recurring-card[open] > summary::after { content: "－"; }
+.recurring-totals { margin-bottom: 6px; }
+.recurring-list { list-style: none; margin: 0; padding: 0; }
+.recurring-item {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 8px; border-bottom: 1px solid var(--gold-faint); border-radius: 4px;
+}
+.recurring-item:last-child { border-bottom: none; }
+.recurring-item.is-next { background: rgba(201, 162, 39, .08); box-shadow: inset 2px 0 0 var(--gold); }
+.recurring-post { flex: none; min-height: 44px; padding: 0 14px; }
+.recurring-post[disabled] { opacity: .5; cursor: default; }
+#recurring-form .form-actions { margin-top: 18px; }
+#r-account-grid { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+#r-account-grid .account-chip { flex: none; }

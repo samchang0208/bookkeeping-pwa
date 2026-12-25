@@ -413,6 +413,89 @@ function normalizeGoals(list) {
     };
   });
 }
+
+/* 每月定期收入/支出：在記一筆頁設定、首頁顯示；一鍵入帳本月，postedMonths 防重複 */
+var RECURRING_TYPE_LABELS = { income: "收入", expense: "支出" };
+function normalizeRecurring(list) {
+  if (!Array.isArray(list)) return [];
+  var seen = {};
+  return list.filter(function (r) {
+    return r && typeof r.name === "string" && r.name.trim() && Math.abs(Number(r.amount) || 0) > 0;
+  }).map(function (r) {
+    var type = RECURRING_TYPE_LABELS[r.type] ? r.type : "expense";
+    var cats = CATEGORIES[type] || [];
+    var id = typeof r.id === "string" && r.id && !seen[r.id] ? r.id : uid();
+    seen[id] = true;
+    var posted = [];
+    (Array.isArray(r.postedMonths) ? r.postedMonths : []).forEach(function (ym) {
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(ym || "") && posted.indexOf(ym) === -1) posted.push(ym);
+    });
+    return {
+      id: id,
+      name: r.name.trim(),
+      type: type,
+      amount: Math.abs(Number(r.amount) || 0),
+      day: Math.min(31, Math.max(1, Math.round(Number(r.day) || 1))),
+      category: cats.indexOf(r.category) !== -1 ? r.category : (cats[cats.length - 1] || ""),
+      accountId: typeof r.accountId === "string" ? r.accountId : "",
+      postedMonths: posted.sort(),
+      createdAt: Number(r.createdAt) || 0
+    };
+  });
+}
+function recurringById(id) {
+  return (state.recurring || []).find(function (r) { return r.id === id; }) || null;
+}
+function recurringTotals(list) {
+  return (list || state.recurring || []).reduce(function (acc, r) {
+    if (r.type === "income") acc.income += Number(r.amount) || 0;
+    else acc.expense += Number(r.amount) || 0;
+    acc.net = acc.income - acc.expense;
+    return acc;
+  }, { income: 0, expense: 0, net: 0 });
+}
+function recurringDueDate(item, year, monthIndex) {
+  var last = new Date(year, monthIndex + 1, 0).getDate();
+  return new Date(year, monthIndex, Math.min(item.day, last));
+}
+function recurringPosted(item, ym) {
+  return (item.postedMonths || []).indexOf(ym) !== -1;
+}
+function nextRecurringDue(item, now) {
+  now = now || new Date();
+  var due = recurringDueDate(item, now.getFullYear(), now.getMonth());
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (due < today || recurringPosted(item, monthStr(now))) {
+    due = recurringDueDate(item, now.getFullYear(), now.getMonth() + 1);
+  }
+  return due;
+}
+function sortedRecurring(list) {
+  return (list || state.recurring || []).slice().sort(function (a, b) {
+    if (a.day !== b.day) return a.day - b.day;
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+}
+/* 一鍵入帳本月：已入帳回 null（防重複）；日期用本月到期日（月底自動 clamp） */
+function postRecurring(id, now) {
+  var item = recurringById(id);
+  if (!item) return null;
+  now = now || new Date();
+  var ym = monthStr(now);
+  if (recurringPosted(item, ym)) return null;
+  var entry = addEntry({
+    type: item.type,
+    category: item.category,
+    amount: item.amount,
+    date: todayStr(recurringDueDate(item, now.getFullYear(), now.getMonth())),
+    note: item.name,
+    accountId: item.accountId
+  });
+  item.postedMonths = (item.postedMonths || []).concat([ym]).sort();
+  saveState();
+  renderAll();
+  return entry;
+}
 function goalStats(g, now) {
   now = now || new Date();
   var target = Math.max(0, Number(g.targetAmount) || 0);
@@ -494,8 +577,7 @@ var KEYWORD_RULES = [
   [["日用品", "衛生紙", "清潔", "家具", "家電"], "expense", "居家物業"]
 ];
 
-/* 通用範例值（開源版不放任何個人數字）；第一次使用請到「計劃」分頁下方設定改成自己的，
-   或匯入自己的備份 JSON。個人備份檔已被 .gitignore 排除，不要推上 GitHub。 */
+/* 通用範例值（開源版不放任何個人數字）；舊版設定資料仍保留在 state 供匯入相容，但已無設定介面；定期收支請到記一筆頁「每月定期」設定。個人備份檔已被 .gitignore 排除，不要推上 GitHub。 */
 var DEFAULT_SETTINGS = {
   salary: 50000,
   household: 5000,
@@ -522,6 +604,7 @@ function loadState() {
         parsed.accounts = normalizeAccounts(parsed.accounts);
         parsed.holdings = normalizeHoldings(parsed.holdings);
         parsed.goals = normalizeGoals(parsed.goals);
+        parsed.recurring = normalizeRecurring(parsed.recurring);
         if (!parsed.accounts.some(function (a) { return a.id === parsed.defaultAccountId; })) {
           parsed.defaultAccountId = parsed.accounts.length ? parsed.accounts[0].id : "";
         }
@@ -529,7 +612,7 @@ function loadState() {
       }
     }
   } catch (e) { /* 損壞則用預設 */ }
-  return { entries: [], accounts: [], holdings: [], goals: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+  return { entries: [], accounts: [], holdings: [], goals: [], recurring: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
 }
 function saveState() {
   try {
@@ -660,19 +743,6 @@ function parseNaturalLanguage(text) {
   return { type: type, category: category, amount: amount, note: note || category };
 }
 
-/* ---------- 範本 ---------- */
-function templates() {
-  var s = state.settings;
-  return [
-    { label: "薪資 " + fmt(s.salary), type: "income", category: "薪資", amount: s.salary },
-    { label: "公費 " + fmt(s.household), type: "expense", category: "公費", amount: s.household },
-    { label: "房貸利息 " + fmt(s.mortgageInterest), type: "expense", category: "房貸利息", amount: s.mortgageInterest },
-    { label: "ETF " + fmt(s.etf), type: "transfer", category: "ETF投入", amount: s.etf },
-    { label: "信託自提 " + fmt(s.trustOwn), type: "transfer", category: "持股信託自提", amount: s.trustOwn },
-    { label: "公司提撥 " + fmt(s.trustCompany), type: "company", category: "公司信託提撥", amount: s.trustCompany },
-    { label: "女友協助 " + fmt(s.partner), type: "income", category: "女友協助還款", amount: s.partner }
-  ];
-}
 
 /* ---------- 畫面渲染 ---------- */
 function entryListItem(e) {
@@ -935,6 +1005,7 @@ function renderAccounts() {
     state.accounts.map(function (a) { return accountRow(a, true); }).join("");
   document.getElementById("accounts-empty").hidden = state.accounts.length > 0;
   renderAccountGrid();
+  renderRecurringAccountGrid();
   renderHoldings();
 }
 /* 記一筆帳戶選擇：頁面最上方單一選擇器，快速記帳與手動表單共用（#f-account） */
@@ -1268,6 +1339,155 @@ function editGoal(id) {
   document.getElementById("g-name").focus();
 }
 
+
+function recurringListItem(r, opts) {
+  opts = opts || {};
+  var ym = monthStr();
+  var posted = recurringPosted(r, ym);
+  var due = nextRecurringDue(r);
+  var acct = r.accountId ? accountById(r.accountId) : null;
+  var sub = ["每月 " + r.day + " 號", TYPE_LABELS[r.type] + "・" + r.category];
+  if (acct) sub.push(acct.name);
+  sub.push("下次 " + (due.getMonth() + 1) + "/" + due.getDate());
+  if (posted) sub.push("本月已入帳");
+  var sign = r.type === "income" ? "+" : "−";
+  var cls = r.type === "income" ? "income" : "expense";
+  var actions = "";
+  if (opts.post) {
+    actions += '<button type="button" class="ghost small-btn recurring-post" data-recurring-action="post" data-id="' +
+      r.id + '"' + (posted ? " disabled" : "") + ">" + (posted ? "已入帳" : "入帳") + "</button>";
+  }
+  if (opts.manage) {
+    actions += '<span class="entry-actions">' +
+      '<button data-recurring-action="edit" data-id="' + r.id + '" title="編輯" aria-label="編輯每月定期">' + icon("pen") + "</button>" +
+      '<button data-recurring-action="delete" data-id="' + r.id + '" title="刪除" aria-label="刪除每月定期">' + icon("trash") + "</button></span>";
+  }
+  return '<li class="recurring-item' + (opts.next ? " is-next" : "") + '">' +
+    '<span class="entry-icon">' + categoryIcon(r.category) + '</span><div class="entry-main">' +
+    '<div class="entry-title">' + esc(r.name) +
+    (opts.next ? ' <span class="goal-badge">下次到期</span>' : "") + "</div>" +
+    '<div class="entry-sub">' + esc(sub.join("　")) + "</div></div>" +
+    '<span class="entry-amount ' + cls + '">' + sign + fmt(r.amount) + "</span>" + actions + "</li>";
+}
+function renderRecurring() {
+  var list = sortedRecurring();
+  var totals = recurringTotals(list);
+  var homeList = document.getElementById("home-recurring-list");
+  if (homeList) {
+    document.getElementById("home-recurring-content").hidden = !list.length;
+    document.getElementById("home-recurring-empty").hidden = list.length > 0;
+    document.getElementById("home-recurring-income").textContent = fmt(totals.income);
+    document.getElementById("home-recurring-expense").textContent = fmt(totals.expense);
+    var netEl = document.getElementById("home-recurring-net");
+    netEl.textContent = fmt(totals.net);
+    netEl.className = totals.net > 0 ? "income" : (totals.net < 0 ? "expense" : "");
+    var nextTime = list.length ? Math.min.apply(null, list.map(function (r) {
+      return nextRecurringDue(r).getTime();
+    })) : null;
+    homeList.innerHTML = list.map(function (r) {
+      return recurringListItem(r, { post: true, next: nextRecurringDue(r).getTime() === nextTime });
+    }).join("");
+  }
+  var manageList = document.getElementById("recurring-list");
+  if (manageList) {
+    manageList.innerHTML = list.map(function (r) {
+      return recurringListItem(r, { manage: true });
+    }).join("");
+    document.getElementById("recurring-empty").hidden = list.length > 0;
+  }
+}
+function renderRecurringTypeGrid() {
+  var grid = document.getElementById("r-type-grid");
+  if (!grid) return;
+  var current = document.getElementById("r-type").value;
+  grid.innerHTML = "";
+  Object.keys(RECURRING_TYPE_LABELS).forEach(function (type) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg" + (type === current ? " selected" : "");
+    btn.innerHTML = icon(type === "income" ? "trending" : "wallet") + "<span>" + RECURRING_TYPE_LABELS[type] + "</span>";
+    btn.setAttribute("aria-pressed", type === current ? "true" : "false");
+    btn.addEventListener("click", function () {
+      document.getElementById("r-type").value = type;
+      renderRecurringTypeGrid();
+      fillRecurringCategories(type);
+      document.getElementById("r-account-label").textContent =
+        type === "income" ? "存款帳戶" : "扣款帳戶";
+    });
+    grid.appendChild(btn);
+  });
+}
+function fillRecurringCategories(type, selected) {
+  var cats = CATEGORIES[type] || [];
+  if (!selected || cats.indexOf(selected) === -1) selected = cats[0] || "";
+  document.getElementById("r-category").value = selected;
+  var grid = document.getElementById("r-category-grid");
+  grid.innerHTML = "";
+  cats.forEach(function (c) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cat-chip" + (c === selected ? " selected" : "");
+    btn.innerHTML = categoryIcon(c) + "<span>" + esc(c) + "</span>";
+    btn.setAttribute("aria-pressed", c === selected ? "true" : "false");
+    btn.addEventListener("click", function () { fillRecurringCategories(type, c); });
+    grid.appendChild(btn);
+  });
+}
+function renderRecurringAccountGrid(selected) {
+  var grid = document.getElementById("r-account-grid");
+  if (!grid) return;
+  if (arguments.length === 0) selected = document.getElementById("r-account").value;
+  if (!selected || !accountById(selected)) selected = defaultAccountId();
+  document.getElementById("r-account").value = selected || "";
+  grid.innerHTML = "";
+  grid.hidden = !state.accounts.length;
+  document.getElementById("r-account-empty").hidden = state.accounts.length > 0;
+  state.accounts.forEach(function (a) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip account-chip" + (a.id === selected ? " selected" : "");
+    btn.innerHTML = accountBadgeHTML(a, true) +
+      '<span class="account-chip-text"><span class="account-chip-name">' + esc(a.name) + "</span>" +
+      '<small class="account-chip-balance">餘額 ' + fmt(accountBalance(a)) + "</small></span>";
+    btn.setAttribute("aria-pressed", a.id === selected ? "true" : "false");
+    btn.addEventListener("click", function () { renderRecurringAccountGrid(a.id); });
+    grid.appendChild(btn);
+  });
+}
+function resetRecurringForm() {
+  document.getElementById("recurring-form").reset();
+  document.getElementById("r-id").value = "";
+  document.getElementById("r-type").value = "expense";
+  renderRecurringTypeGrid();
+  fillRecurringCategories("expense");
+  document.getElementById("r-account-label").textContent = "扣款帳戶";
+  renderRecurringAccountGrid(defaultAccountId());
+  document.getElementById("recurring-form-title").textContent = "新增每月定期";
+  document.getElementById("r-submit").textContent = "新增每月定期";
+  document.getElementById("r-cancel").hidden = true;
+}
+function editRecurring(id) {
+  var r = recurringById(id);
+  if (!r) return;
+  switchTab("add");
+  document.getElementById("recurring-details").open = true;
+  document.getElementById("r-id").value = r.id;
+  document.getElementById("r-name").value = r.name;
+  document.getElementById("r-type").value = r.type;
+  renderRecurringTypeGrid();
+  fillRecurringCategories(r.type, r.category);
+  document.getElementById("r-account-label").textContent =
+    r.type === "income" ? "存款帳戶" : "扣款帳戶";
+  renderRecurringAccountGrid(r.accountId || "");
+  document.getElementById("r-amount").value = r.amount;
+  document.getElementById("r-day").value = r.day;
+  document.getElementById("recurring-form-title").textContent = "編輯每月定期";
+  document.getElementById("r-submit").textContent = "儲存修改";
+  document.getElementById("r-cancel").hidden = false;
+  document.getElementById("recurring-form").scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("r-name").focus();
+}
+
 function renderReport() {
   var input = document.getElementById("report-month");
   if (!input.value) input.value = monthStr();
@@ -1302,19 +1522,8 @@ function renderReport() {
   document.getElementById("r-list").innerHTML = sortedEntries(list).map(entryListItem).join("");
 }
 
-function renderSettings() {
-  var s = state.settings;
-  document.getElementById("s-salary").value = s.salary;
-  document.getElementById("s-household").value = s.household;
-  document.getElementById("s-etf").value = s.etf;
-  document.getElementById("s-trust-own").value = s.trustOwn;
-  document.getElementById("s-trust-company").value = s.trustCompany;
-  document.getElementById("s-partner").value = s.partner;
-  document.getElementById("s-mortgage-interest").value = s.mortgageInterest;
-}
-
 function renderAll() {
-  renderHome(); renderGoals(); renderReport(); renderAccounts();
+  renderHome(); renderGoals(); renderReport(); renderAccounts(); renderRecurring();
 }
 
 /* ---------- 表單與互動 ---------- */
@@ -1426,6 +1635,7 @@ function switchTab(name) {
   window.scrollTo(0, 0);
   if (name === "accounts") { renderAssets(); renderAccounts(); }
   if (name === "settings") { renderGoals(); }
+  if (name === "add") { renderRecurring(); }
   /* 進入記一筆頁時，確保選中的帳戶 chip 在橫向捲動可視範圍內 */
   if (name === "add") {
     requestAnimationFrame(function () { scrollSelectedAccountChip("auto"); });
@@ -2035,6 +2245,28 @@ function init() {
       }
       return;
     }
+    var rbtn = ev.target.closest("button[data-recurring-action]");
+    if (rbtn) {
+      var rec = recurringById(rbtn.dataset.id);
+      if (rec && rbtn.dataset.recurringAction === "post") {
+        var postedEntry = postRecurring(rec.id);
+        if (postedEntry) {
+          showToast("已入帳：" + rec.name + " " + fmt(rec.amount) + "（" + postedEntry.date + "）");
+        } else {
+          showToast("「" + rec.name + "」本月已入帳，不重複建立。");
+          renderRecurring();
+        }
+      }
+      if (rec && rbtn.dataset.recurringAction === "edit") editRecurring(rec.id);
+      if (rec && rbtn.dataset.recurringAction === "delete") {
+        if (confirm("刪除每月定期「" + rec.name + "」？已入帳的紀錄會保留。")) {
+          state.recurring = state.recurring.filter(function (x) { return x.id !== rec.id; });
+          if (document.getElementById("r-id").value === rec.id) resetRecurringForm();
+          saveState(); renderAll();
+        }
+      }
+      return;
+    }
     var gbtn = ev.target.closest("button[data-goal-action]");
     if (gbtn) {
       var goal = goalById(gbtn.dataset.id);
@@ -2103,23 +2335,52 @@ function init() {
     saveState(); renderGoals(); resetGoalForm();
   });
 
-  document.getElementById("settings-form").addEventListener("submit", function (ev) {
+  var homeRecurringSetup = document.getElementById("home-recurring-setup-btn");
+  if (homeRecurringSetup) homeRecurringSetup.addEventListener("click", function () {
+    switchTab("add");
+    document.getElementById("recurring-details").open = true;
+    setTimeout(function () {
+      document.getElementById("recurring-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("r-name").focus();
+    }, 50);
+  });
+  resetRecurringForm();
+  document.getElementById("r-cancel").addEventListener("click", resetRecurringForm);
+  document.getElementById("recurring-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var num = function (id) { return Math.max(0, Number(document.getElementById(id).value) || 0); };
-    state.settings = Object.assign({}, state.settings, {
-      salary: num("s-salary"), household: num("s-household"), etf: num("s-etf"),
-      trustOwn: num("s-trust-own"), trustCompany: num("s-trust-company"),
-      partner: num("s-partner"), mortgageInterest: num("s-mortgage-interest")
-    });
-    saveState(); renderSettings(); renderAll();
-    document.getElementById("settings-feedback").textContent = "設定已儲存。";
+    var feedback = document.getElementById("recurring-feedback");
+    var name = document.getElementById("r-name").value.trim();
+    var amount = Math.abs(Number(document.getElementById("r-amount").value) || 0);
+    var day = Math.round(Number(document.getElementById("r-day").value) || 0);
+    if (!name || !(amount > 0) || day < 1 || day > 31) {
+      feedback.textContent = "請填名稱、大於 0 的金額，每月日期 1–31。";
+      return;
+    }
+    var type = RECURRING_TYPE_LABELS[document.getElementById("r-type").value]
+      ? document.getElementById("r-type").value : "expense";
+    var data = {
+      name: name, type: type, amount: amount, day: day,
+      category: document.getElementById("r-category").value,
+      accountId: document.getElementById("r-account").value
+    };
+    var id = document.getElementById("r-id").value;
+    if (id && recurringById(id)) {
+      Object.assign(recurringById(id), data);
+      feedback.textContent = "每月定期已更新：" + name;
+    } else {
+      if (!Array.isArray(state.recurring)) state.recurring = [];
+      state.recurring.push(Object.assign({ id: uid(), postedMonths: [], createdAt: Date.now() }, data));
+      feedback.textContent = "已新增每月定期：" + name + "，首頁下方可看到。";
+    }
+    saveState(); renderAll(); resetRecurringForm();
   });
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var payload = {
-      app: "bookkeeping-pwa", version: 4, exportedAt: new Date().toISOString(),
+      app: "bookkeeping-pwa", version: 5, exportedAt: new Date().toISOString(),
       settings: state.settings, entries: state.entries,
-      accounts: state.accounts, holdings: state.holdings || [], goals: state.goals || [], defaultAccountId: state.defaultAccountId
+      accounts: state.accounts, holdings: state.holdings || [], goals: state.goals || [],
+      recurring: state.recurring || [], defaultAccountId: state.defaultAccountId
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
@@ -2141,12 +2402,13 @@ function init() {
       state.accounts = normalizeAccounts(data.accounts);
       state.holdings = normalizeHoldings(data.holdings);
       state.goals = normalizeGoals(data.goals);
+      state.recurring = normalizeRecurring(data.recurring);
       state.defaultAccountId = state.accounts.some(function (a) { return a.id === data.defaultAccountId; })
         ? data.defaultAccountId : (state.accounts.length ? state.accounts[0].id : "");
       state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
-      saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm();
+      saveState(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm(); resetRecurringForm();
       feedback.textContent = "已匯入 " + state.entries.length + " 筆紀錄、" +
-        state.accounts.length + " 個帳戶、" + state.holdings.length + " 檔持股、" + state.goals.length + " 個目標。";
+        state.accounts.length + " 個帳戶、" + state.holdings.length + " 檔持股、" + state.goals.length + " 個目標、" + state.recurring.length + " 項每月定期。";
     }).catch(function () {
       feedback.textContent = "匯入失敗：檔案不是有效的備份 JSON。";
     });
@@ -2155,12 +2417,11 @@ function init() {
 
   document.getElementById("btn-clear").addEventListener("click", function () {
     if (!confirm("確定清除全部紀錄與設定？此動作無法復原。")) return;
-    state = { entries: [], accounts: [], holdings: [], goals: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+    state = { entries: [], accounts: [], holdings: [], goals: [], recurring: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
     expandedHoldingId = "";
-    saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm();
+    saveState(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm(); resetRecurringForm();
   });
 
-  renderSettings();
   renderAll();
 
   if ("serviceWorker" in navigator) {
