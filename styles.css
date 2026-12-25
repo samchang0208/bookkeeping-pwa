@@ -593,3 +593,15 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 #recurring-form .form-actions { margin-top: 18px; }
 #r-account-grid { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 #r-account-grid .account-chip { flex: none; }
+
+/* ---------- 子分類 chips 與月報子分類明細 ---------- */
+.subcategory-grid { margin-bottom: 4px; }
+.subcategory-grid[hidden] { display: none; }
+.sub-chip { min-height: 40px; padding: 7px 13px; font-size: 13.5px; }
+.subcat-list { margin: 7px 0 2px 24px; display: grid; gap: 3px; }
+.subcat-row {
+  display: flex; justify-content: space-between; gap: 12px;
+  font-size: 12.5px; color: var(--muted);
+}
+.subcat-row span:last-child { white-space: nowrap; }
+.subcat-none { opacity: .75; }

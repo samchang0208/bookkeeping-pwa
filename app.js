@@ -6,16 +6,66 @@ var STORAGE_KEY = "bookkeeping-pwa-v1";
 
 var CATEGORIES = {
   expense: ["食品酒水", "居家物業", "行車交通", "休閒娛樂", "進修學習", "醫療保健",
-    "金融保險", "公費", "運動健身", "購物", "送禮", "稅金", "其他雜項"],
+    "金融保險", "運動健身", "購物", "送禮", "稅金", "其他雜項"],
   income: ["薪資", "分紅", "三節獎金", "女友協助還款", "投資收益", "其他收入"],
   transfer: ["還一般貸款本金", "存預備金", "ETF投入", "持股信託自提", "帳戶轉帳", "其他轉移"],
   company: ["公司信託提撥"]
 };
+/* 每個分類的子選項（選填，點分類後出現 chips，再點一次取消；公費是居家物業的子選項） */
+var SUBCATEGORIES = {
+  expense: {
+    "食品酒水": ["早餐", "午餐", "晚餐", "宵夜", "咖啡廳", "飲料", "酒類", "零食", "食材採買", "聚餐"],
+    "居家物業": ["房租", "房貸", "管理費", "公費", "水電瓦斯", "網路電信", "修繕", "家具家電", "清潔用品"],
+    "行車交通": ["加油", "停車", "大眾運輸", "計程車", "維修保養", "過路費"],
+    "休閒娛樂": ["電影", "遊戲", "旅遊", "展覽演出", "串流訂閱", "書籍音樂"],
+    "進修學習": ["課程", "書籍", "考試證照", "語言", "研討會"],
+    "醫療保健": ["門診", "藥品", "健檢", "牙科", "眼科", "保健品"],
+    "金融保險": ["保險費", "信用卡費", "貸款利息", "手續費", "投資損失"],
+    "運動健身": ["羽球", "健身房", "器材裝備", "課程教練", "賽事報名"],
+    "購物": ["服飾", "鞋包", "3C家電", "美妝保養", "網購", "日用品"],
+    "送禮": ["生日禮物", "紅包禮金", "節日送禮", "請客", "彌月婚禮"],
+    "稅金": ["房屋稅", "地價稅", "所得稅", "牌照稅", "燃料稅", "其他稅費"],
+    "其他雜項": ["通訊費", "訂閱", "代墊分攤", "其他"]
+  },
+  income: {
+    "薪資": ["月薪", "加班費", "津貼"],
+    "分紅": ["季度分紅", "年度分紅"],
+    "三節獎金": ["春節", "端午", "中秋"],
+    "女友協助還款": ["每月協助", "額外協助"],
+    "投資收益": ["股息", "利息", "價差"],
+    "其他收入": ["租金", "兼職", "補助", "其他"]
+  },
+  transfer: {
+    "還一般貸款本金": ["每月還款", "提前還款"],
+    "存預備金": ["每月存入", "額外存入"],
+    "ETF投入": ["定期定額", "單筆投入"],
+    "持股信託自提": ["每月自提", "額外自提"],
+    "帳戶轉帳": ["自己帳戶", "他人轉帳"],
+    "其他轉移": ["其他"]
+  },
+  company: { "公司信託提撥": ["每月提撥"] }
+};
+function subcategoriesFor(type, category) {
+  return ((SUBCATEGORIES[type] || {})[category] || []).slice();
+}
+function validSubcategory(type, category, subcategory) {
+  var sub = String(subcategory || "").trim();
+  return subcategoriesFor(type, category).indexOf(sub) !== -1 ? sub : "";
+}
+function categoryLabel(category, subcategory) {
+  return category + (subcategory ? "・" + subcategory : "");
+}
 var TYPE_LABELS = { income: "收入", expense: "支出", transfer: "轉移", company: "公司提撥" };
 /* 已移除的舊支出分類 → 新分類（舊紀錄/匯入備份載入時自動遷移，不遺失） */
 var LEGACY_EXPENSE_CATEGORY_MAP = {
   "交流通訊": "其他雜項", "人情往來": "送禮", "房屋持有成本": "居家物業",
-  "訂閱服務": "其他雜項", "共同支出/代墊": "其他雜項", "房貸利息": "居家物業"
+  "訂閱服務": "其他雜項", "共同支出/代墊": "其他雜項", "房貸利息": "居家物業",
+  "公費": "居家物業"
+};
+/* 舊分類遷移時一併帶的子分類（公費→居家物業・公費） */
+var LEGACY_EXPENSE_SUBCATEGORY_MAP = {
+  "交流通訊": "通訊費", "訂閱服務": "訂閱", "共同支出/代墊": "代墊分攤",
+  "房貸利息": "房貸", "公費": "公費"
 };
 var PROJECT_TAGS = ["旅遊", "節日送禮", "換房計畫"];
 
@@ -81,7 +131,7 @@ var ICON_PATHS = {
 var CATEGORY_ICONS = {
   "食品酒水": "utensils", "居家物業": "home", "行車交通": "car",
   "休閒娛樂": "ticket", "進修學習": "book", "醫療保健": "heart",
-  "金融保險": "shield", "公費": "users", "運動健身": "dumbbell",
+  "金融保險": "shield", "公費": "users", /* 公費為居家物業子選項，圖示供每月定期用 */ "運動健身": "dumbbell",
   "購物": "bag", "送禮": "gift", "稅金": "receipt", "其他雜項": "grid",
   "訂閱服務": "repeat", /* 定期專屬分類仍用此圖示 */
   "薪資": "briefcase", "分紅": "trending", "三節獎金": "gift", "女友協助還款": "heart",
@@ -373,13 +423,19 @@ function normalizeEntries(list) {
     var cats = CATEGORIES[type] || [];
     var id = typeof e.id === "string" && e.id && !seen[e.id] ? e.id : uid();
     seen[id] = true;
+    var category = cats.indexOf(e.category) !== -1 ? e.category
+      : (type === "expense" && LEGACY_EXPENSE_CATEGORY_MAP[e.category]
+        ? LEGACY_EXPENSE_CATEGORY_MAP[e.category] : (cats[cats.length - 1] || ""));
+    var subcategory = validSubcategory(type, category, e.subcategory);
+    if (!subcategory && type === "expense" && LEGACY_EXPENSE_SUBCATEGORY_MAP[e.category]) {
+      subcategory = validSubcategory(type, category, LEGACY_EXPENSE_SUBCATEGORY_MAP[e.category]);
+    }
     return {
       id: id,
       date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") ? e.date : todayStr(),
       type: type,
-      category: cats.indexOf(e.category) !== -1 ? e.category
-        : (type === "expense" && LEGACY_EXPENSE_CATEGORY_MAP[e.category]
-          ? LEGACY_EXPENSE_CATEGORY_MAP[e.category] : (cats[cats.length - 1] || "")),
+      category: category,
+      subcategory: subcategory,
       amount: Math.abs(Number(e.amount) || 0),
       note: String(e.note || ""),
       necessity: e.necessity === "必要" || e.necessity === "想要" ? e.necessity : "",
@@ -450,18 +506,18 @@ var RECURRING_CATEGORIES = {
 };
 /* 入帳對應：定期分類 → [紀錄類型, 一般分類]。定期定額投資屬轉移（不算支出），其餘維持收入/支出 */
 var RECURRING_POST_MAP = {
-  "房貸": ["expense", "居家物業"], "信貸": ["expense", "金融保險"],
-  "車貸": ["expense", "行車交通"], "信用卡費": ["expense", "金融保險"],
-  "保險費": ["expense", "金融保險"], "房租": ["expense", "居家物業"],
-  "管理費": ["expense", "居家物業"], "水電瓦斯": ["expense", "居家物業"],
-  "電信費": ["expense", "其他雜項"], "網路費": ["expense", "其他雜項"],
-  "訂閱服務": ["expense", "其他雜項"], "學費/補習": ["expense", "進修學習"],
-  "健身房": ["expense", "運動健身"], "停車費": ["expense", "行車交通"],
-  "定期定額投資": ["transfer", "ETF投入"], "孝親費": ["expense", "其他雜項"],
-  "公費": ["expense", "公費"], "其他定期": ["expense", "其他雜項"],
-  "薪資": ["income", "薪資"], "租金收入": ["income", "其他收入"],
-  "股息/利息": ["income", "投資收益"], "兼職收入": ["income", "其他收入"],
-  "補助": ["income", "其他收入"], "其他定期收入": ["income", "其他收入"]
+  "房貸": ["expense", "居家物業", "房貸"], "信貸": ["expense", "金融保險", ""],
+  "車貸": ["expense", "行車交通", ""], "信用卡費": ["expense", "金融保險", "信用卡費"],
+  "保險費": ["expense", "金融保險", "保險費"], "房租": ["expense", "居家物業", "房租"],
+  "管理費": ["expense", "居家物業", "管理費"], "水電瓦斯": ["expense", "居家物業", "水電瓦斯"],
+  "電信費": ["expense", "其他雜項", "通訊費"], "網路費": ["expense", "居家物業", "網路電信"],
+  "訂閱服務": ["expense", "其他雜項", "訂閱"], "學費/補習": ["expense", "進修學習", "課程"],
+  "健身房": ["expense", "運動健身", "健身房"], "停車費": ["expense", "行車交通", "停車"],
+  "定期定額投資": ["transfer", "ETF投入", "定期定額"], "孝親費": ["expense", "其他雜項", ""],
+  "公費": ["expense", "居家物業", "公費"], "其他定期": ["expense", "其他雜項", "其他"],
+  "薪資": ["income", "薪資", "月薪"], "租金收入": ["income", "其他收入", "租金"],
+  "股息/利息": ["income", "投資收益", ""], "兼職收入": ["income", "其他收入", "兼職"],
+  "補助": ["income", "其他收入", "補助"], "其他定期收入": ["income", "其他收入", "其他"]
 };
 /* 舊版定期項目用一般分類，遷移到定期分類：先看名稱關鍵字，再看舊分類對應，最後其他定期 */
 var LEGACY_RECURRING_CATEGORY_MAP = {
@@ -567,6 +623,7 @@ function postRecurring(id, now) {
   var entry = addEntry({
     type: mapped[0],
     category: mapped[1],
+    subcategory: mapped[2] || "",
     amount: item.amount,
     date: todayStr(recurringDueDate(item, now.getFullYear(), now.getMonth())),
     note: item.name,
@@ -627,37 +684,113 @@ function fmtPrice(n) {
   return "NT$" + (Number(n) || 0).toLocaleString("zh-TW", { maximumFractionDigits: 2 });
 }
 
-/* 關鍵字 → [type, category]，自然語言自動分類用（順序即優先序） */
+/* 關鍵字 → [type, category, subcategory]，自然語言自動分類用（順序即優先序，子分類可留空） */
 var KEYWORD_RULES = [
   /* 先攔「送女友禮物」這類支出，避免被下面的「女友」誤判成協助還款收入 */
-  [["女友生日", "女友禮物", "送女友", "請女友"], "expense", "送禮"],
-  [["薪水", "薪資", "工資"], "income", "薪資"],
-  [["分紅", "紅利"], "income", "分紅"],
-  [["三節", "獎金", "年終"], "income", "三節獎金"],
-  [["女友", "協助還款"], "income", "女友協助還款"],
-  [["股息", "配息", "利息收入"], "income", "投資收益"],
-  [["還貸款", "還本金", "提前還款", "還一般貸款"], "transfer", "還一般貸款本金"],
-  [["預備金"], "transfer", "存預備金"],
-  [["etf投入", "etf ", "定期定額", "0050", "006208"], "transfer", "ETF投入"], /* 裸 "etf" 會誤判 netflix */
-  [["信託自提", "持股信託"], "transfer", "持股信託自提"],
-  [["公司提撥", "公提"], "company", "公司信託提撥"],
-  [["房屋稅", "地價稅", "所得稅", "牌照稅", "燃料稅", "稅金", "繳稅"], "expense", "稅金"],
-  [["房貸利息", "貸款利息", "房貸", "房租"], "expense", "居家物業"],
-  [["公費"], "expense", "公費"],
-  [["管理費", "修繕", "水電", "瓦斯"], "expense", "居家物業"],
+  [["女友生日", "女友禮物", "送女友"], "expense", "送禮", "生日禮物"],
+  [["請女友"], "expense", "送禮", "請客"],
+  [["加班費", "加班"], "income", "薪資", "加班費"],
+  [["津貼"], "income", "薪資", "津貼"],
+  [["薪水", "薪資", "工資"], "income", "薪資", "月薪"],
+  [["分紅", "紅利"], "income", "分紅", ""],
+  [["春節", "過年獎金", "年終獎金"], "income", "三節獎金", "春節"],
+  [["端午"], "income", "三節獎金", "端午"],
+  [["中秋"], "income", "三節獎金", "中秋"],
+  [["三節", "獎金", "年終"], "income", "三節獎金", ""],
+  [["女友", "協助還款"], "income", "女友協助還款", "每月協助"],
+  [["股息", "配息"], "income", "投資收益", "股息"],
+  [["利息收入"], "income", "投資收益", "利息"],
+  [["租金收入", "收租"], "income", "其他收入", "租金"],
+  [["兼職", "外快"], "income", "其他收入", "兼職"],
+  [["補助", "津貼收入"], "income", "其他收入", "補助"],
+  [["提前還款"], "transfer", "還一般貸款本金", "提前還款"],
+  [["還貸款", "還本金", "還一般貸款"], "transfer", "還一般貸款本金", ""],
+  [["預備金"], "transfer", "存預備金", ""],
+  [["定期定額"], "transfer", "ETF投入", "定期定額"],
+  [["etf投入", "etf ", "0050", "006208"], "transfer", "ETF投入", "單筆投入"], /* 裸 "etf" 會誤判 netflix */
+  [["信託自提", "持股信託"], "transfer", "持股信託自提", "每月自提"],
+  [["公司提撥", "公提"], "company", "公司信託提撥", "每月提撥"],
+  [["房屋稅"], "expense", "稅金", "房屋稅"],
+  [["地價稅"], "expense", "稅金", "地價稅"],
+  [["所得稅"], "expense", "稅金", "所得稅"],
+  [["牌照稅"], "expense", "稅金", "牌照稅"],
+  [["燃料稅"], "expense", "稅金", "燃料稅"],
+  [["稅金", "繳稅"], "expense", "稅金", "其他稅費"],
+  [["房貸利息", "房貸"], "expense", "居家物業", "房貸"],
+  [["貸款利息", "信貸利息"], "expense", "金融保險", "貸款利息"],
+  [["房租"], "expense", "居家物業", "房租"],
+  [["公費"], "expense", "居家物業", "公費"],
+  [["管理費"], "expense", "居家物業", "管理費"],
+  [["修繕", "維修房子"], "expense", "居家物業", "修繕"],
+  [["水電", "電費", "水費", "瓦斯"], "expense", "居家物業", "水電瓦斯"],
+  [["網路費", "寬頻"], "expense", "居家物業", "網路電信"],
   /* 送禮排在食品/購物前：「買禮物」「請客吃飯」不被購物或食品搶走 */
-  [["紅包", "禮物", "送禮", "禮金", "喜酒", "請客", "彌月"], "expense", "送禮"],
-  [["午餐", "晚餐", "早餐", "便當", "咖啡", "飲料", "餐", "吃", "超商", "便利商店", "外送", "酒"], "expense", "食品酒水"],
-  [["捷運", "公車", "高鐵", "台鐵", "計程車", "uber", "加油", "停車", "悠遊卡"], "expense", "行車交通"],
-  /* 購物不放裸「買」，避免「買午餐/買咖啡」被搶；手機費等通訊費歸其他雜項 */
-  [["購物", "網購", "蝦皮", "momo", "pchome", "衣服", "鞋", "包包", "服飾", "化妝品", "保養品"], "expense", "購物"],
-  [["手機費", "電信", "網路費", "電話費", "訂閱", "netflix", "spotify", "youtube", "icloud", "串流", "代墊", "先付", "分攤"], "expense", "其他雜項"],
-  [["羽球", "羽毛球", "健身", "球場", "運動", "穿線", "球拍"], "expense", "運動健身"],
-  [["電影", "遊戲", "唱歌", "ktv", "展覽", "娛樂"], "expense", "休閒娛樂"],
-  [["課程", "書", "學費", "進修", "講座"], "expense", "進修學習"],
-  [["看醫生", "診所", "藥", "牙醫", "醫療", "健檢"], "expense", "醫療保健"],
-  [["保險", "保費", "手續費"], "expense", "金融保險"],
-  [["日用品", "衛生紙", "清潔", "家具", "家電"], "expense", "居家物業"]
+  [["生日禮物"], "expense", "送禮", "生日禮物"],
+  [["紅包", "禮金"], "expense", "送禮", "紅包禮金"],
+  [["彌月", "喜酒", "婚禮"], "expense", "送禮", "彌月婚禮"],
+  [["請客"], "expense", "送禮", "請客"],
+  [["節日送禮", "送禮"], "expense", "送禮", "節日送禮"],
+  [["禮物"], "expense", "送禮", ""],
+  /* 食品子分類先於泛用「餐/吃」 */
+  [["早餐"], "expense", "食品酒水", "早餐"],
+  [["午餐"], "expense", "食品酒水", "午餐"],
+  [["晚餐"], "expense", "食品酒水", "晚餐"],
+  [["宵夜"], "expense", "食品酒水", "宵夜"],
+  [["咖啡廳", "咖啡"], "expense", "食品酒水", "咖啡廳"],
+  [["飲料", "手搖", "珍奶", "奶茶"], "expense", "食品酒水", "飲料"],
+  [["啤酒", "紅酒", "酒類"], "expense", "食品酒水", "酒類"],
+  [["零食", "餅乾", "糖果"], "expense", "食品酒水", "零食"],
+  [["食材", "買菜", "採買"], "expense", "食品酒水", "食材採買"],
+  [["聚餐"], "expense", "食品酒水", "聚餐"],
+  [["便當", "餐", "吃", "超商", "便利商店", "外送", "酒"], "expense", "食品酒水", ""],
+  [["加油", "油錢"], "expense", "行車交通", "加油"],
+  [["停車"], "expense", "行車交通", "停車"],
+  [["計程車", "uber"], "expense", "行車交通", "計程車"],
+  [["過路費", "etc"], "expense", "行車交通", "過路費"],
+  [["維修保養", "保養車", "修車"], "expense", "行車交通", "維修保養"],
+  [["捷運", "公車", "高鐵", "台鐵", "悠遊卡"], "expense", "行車交通", "大眾運輸"],
+  /* 購物不放裸「買」，避免「買午餐/買咖啡」被搶 */
+  [["網購", "蝦皮", "momo", "pchome"], "expense", "購物", "網購"],
+  [["衣服", "服飾", "褲子", "外套"], "expense", "購物", "服飾"],
+  [["鞋", "包包"], "expense", "購物", "鞋包"],
+  [["化妝品", "保養品", "美妝"], "expense", "購物", "美妝保養"],
+  [["電腦", "平板", "耳機", "3c"], "expense", "購物", "3C家電"],
+  [["日用品", "衛生紙"], "expense", "購物", "日用品"],
+  [["購物"], "expense", "購物", ""],
+  [["手機費", "電信", "電話費"], "expense", "其他雜項", "通訊費"],
+  [["netflix", "spotify", "youtube", "串流"], "expense", "休閒娛樂", "串流訂閱"],
+  [["訂閱", "icloud"], "expense", "其他雜項", "訂閱"],
+  [["代墊", "先付", "分攤"], "expense", "其他雜項", "代墊分攤"],
+  /* 運動：器材先於羽球，避免「羽球拍」只歸羽球 */
+  [["穿線", "球拍", "球鞋", "器材", "裝備"], "expense", "運動健身", "器材裝備"],
+  [["羽球", "羽毛球", "球場"], "expense", "運動健身", "羽球"],
+  [["健身房", "健身"], "expense", "運動健身", "健身房"],
+  [["教練"], "expense", "運動健身", "課程教練"],
+  [["賽事", "比賽報名"], "expense", "運動健身", "賽事報名"],
+  [["運動"], "expense", "運動健身", ""],
+  [["電影"], "expense", "休閒娛樂", "電影"],
+  [["遊戲"], "expense", "休閒娛樂", "遊戲"],
+  [["旅遊", "旅行", "機票", "飯店"], "expense", "休閒娛樂", "旅遊"],
+  [["展覽", "演出", "演唱會"], "expense", "休閒娛樂", "展覽演出"],
+  [["音樂", "專輯"], "expense", "休閒娛樂", "書籍音樂"],
+  [["唱歌", "ktv", "娛樂"], "expense", "休閒娛樂", ""],
+  [["考試", "證照"], "expense", "進修學習", "考試證照"],
+  [["英文", "日文", "語言"], "expense", "進修學習", "語言"],
+  [["研討會", "講座"], "expense", "進修學習", "研討會"],
+  [["課程", "學費", "進修"], "expense", "進修學習", "課程"],
+  [["書"], "expense", "進修學習", "書籍"],
+  [["牙醫", "牙科"], "expense", "醫療保健", "牙科"],
+  [["眼科"], "expense", "醫療保健", "眼科"],
+  [["健檢"], "expense", "醫療保健", "健檢"],
+  [["保健品", "維他命"], "expense", "醫療保健", "保健品"],
+  [["看醫生", "診所", "門診", "醫療"], "expense", "醫療保健", "門診"],
+  [["藥"], "expense", "醫療保健", "藥品"],
+  [["信用卡費", "卡費"], "expense", "金融保險", "信用卡費"],
+  [["保險", "保費"], "expense", "金融保險", "保險費"],
+  [["投資損失", "虧損"], "expense", "金融保險", "投資損失"],
+  [["手續費"], "expense", "金融保險", "手續費"],
+  [["清潔"], "expense", "居家物業", "清潔用品"],
+  [["家具", "家電"], "expense", "居家物業", "家具家電"]
 ];
 
 /* 通用範例值（開源版不放任何個人數字）；舊版設定資料仍保留在 state 供匯入相容，但已無設定介面；定期收支請到記一筆頁「每月定期」設定。個人備份檔已被 .gitignore 排除，不要推上 GitHub。 */
@@ -783,6 +916,7 @@ function addEntry(data) {
     date: data.date || todayStr(),
     type: data.type,
     category: data.category,
+    subcategory: validSubcategory(data.type, data.category, data.subcategory),
     amount: Number(data.amount) || 0,
     note: data.note || "",
     necessity: data.necessity || "",
@@ -812,18 +946,18 @@ function parseNaturalLanguage(text) {
   if (!(amount > 0)) return null;
 
   var lower = raw.toLowerCase();
-  var type = "expense", category = "其他雜項";
+  var type = "expense", category = "其他雜項", subcategory = "";
   for (var i = 0; i < KEYWORD_RULES.length; i++) {
     var rule = KEYWORD_RULES[i];
     var hit = rule[0].some(function (kw) { return lower.indexOf(kw.toLowerCase()) !== -1; });
-    if (hit) { type = rule[1]; category = rule[2]; break; }
+    if (hit) { type = rule[1]; category = rule[2]; subcategory = rule[3] || ""; break; }
   }
   var rawMatches = Array.from(raw.matchAll(/[\d,]+(?:\.\d+)?\s*(?:萬|千|k|K)?/g));
   var lastRaw = rawMatches.length ? rawMatches[rawMatches.length - 1] : null;
   var note = lastRaw
     ? (raw.slice(0, lastRaw.index) + raw.slice(lastRaw.index + lastRaw[0].length)).trim()
     : raw;
-  return { type: type, category: category, amount: amount, note: note || category };
+  return { type: type, category: category, subcategory: subcategory, amount: amount, note: note || category };
 }
 
 
@@ -831,7 +965,7 @@ function parseNaturalLanguage(text) {
 function entryListItem(e) {
   var sign = e.type === "income" ? "+" : (e.type === "expense" ? "−" : "");
   var cls = e.type === "income" ? "income" : (e.type === "expense" ? "expense" : "");
-  var sub = [e.date, TYPE_LABELS[e.type] + "・" + e.category];
+  var sub = [e.date, TYPE_LABELS[e.type] + "・" + categoryLabel(e.category, e.subcategory)];
   var acct = e.accountId ? accountById(e.accountId) : null;
   if (acct) sub.push(acct.name);
   if (e.necessity) sub.push(e.necessity);
@@ -1595,18 +1729,33 @@ function renderReport() {
   document.getElementById("r-necessity").textContent =
     (need || want) ? ("必要 " + fmt(need) + "，想要 " + fmt(want) + "。") : "";
 
-  var byCat = {};
+  var byCat = {}, bySub = {};
   list.forEach(function (e) {
     if (e.type !== "expense") return;
     byCat[e.category] = (byCat[e.category] || 0) + (Number(e.amount) || 0);
+    bySub[e.category] = bySub[e.category] || {};
+    var subKey = e.subcategory || "未分類";
+    bySub[e.category][subKey] = (bySub[e.category][subKey] || 0) + (Number(e.amount) || 0);
   });
   var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
   var max = cats.length ? byCat[cats[0]] : 0;
   document.getElementById("r-categories").innerHTML = cats.map(function (c) {
     var pct = max > 0 ? byCat[c] / max * 100 : 0;
+    var subs = Object.keys(bySub[c] || {}).filter(function (k) { return k !== "未分類"; })
+      .sort(function (a, b) { return bySub[c][b] - bySub[c][a]; });
+    var subHTML = "";
+    if (subs.length) {
+      var rows = subs.map(function (k) {
+        return '<div class="subcat-row"><span>' + esc(k) + "</span><span>" + fmt(bySub[c][k]) + "</span></div>";
+      });
+      if (bySub[c]["未分類"]) {
+        rows.push('<div class="subcat-row subcat-none"><span>未分類</span><span>' + fmt(bySub[c]["未分類"]) + "</span></div>");
+      }
+      subHTML = '<div class="subcat-list">' + rows.join("") + "</div>";
+    }
     return '<div class="cat-row"><div class="cat-head"><span class="cat-name">' + categoryIcon(c) + esc(c) + "</span><span>" +
       fmt(byCat[c]) + '</span></div><div class="progress"><div class="bar" style="width:' +
-      pct + '%"></div></div></div>';
+      pct + '%"></div></div>' + subHTML + "</div>";
   }).join("");
   document.getElementById("r-empty").hidden = cats.length > 0;
   document.getElementById("r-list").innerHTML = sortedEntries(list).map(entryListItem).join("");
@@ -1635,7 +1784,7 @@ function renderTypeGrid() {
     grid.appendChild(btn);
   });
 }
-function fillCategories(type, selected) {
+function fillCategories(type, selected, selectedSub) {
   var cats = CATEGORIES[type] || [];
   if (!selected || cats.indexOf(selected) === -1) selected = cats[0] || "";
   document.getElementById("f-category").value = selected;
@@ -1648,6 +1797,30 @@ function fillCategories(type, selected) {
     btn.innerHTML = categoryIcon(c) + "<span>" + esc(c) + "</span>";
     btn.setAttribute("aria-pressed", c === selected ? "true" : "false");
     btn.addEventListener("click", function () { fillCategories(type, c); });
+    grid.appendChild(btn);
+  });
+  fillSubcategories(type, selected, selectedSub);
+}
+function fillSubcategories(type, category, selectedSub) {
+  var subs = subcategoriesFor(type, category);
+  var current = validSubcategory(type, category, selectedSub);
+  document.getElementById("f-subcategory").value = current;
+  var label = document.getElementById("f-subcategory-label");
+  var grid = document.getElementById("f-subcategory-grid");
+  if (label) label.hidden = !subs.length;
+  if (!grid) return;
+  grid.hidden = !subs.length;
+  grid.innerHTML = "";
+  subs.forEach(function (sub) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip sub-chip" + (sub === current ? " selected" : "");
+    btn.innerHTML = "<span>" + esc(sub) + "</span>";
+    btn.setAttribute("aria-pressed", sub === current ? "true" : "false");
+    btn.addEventListener("click", function () {
+      /* 再點一次已選子分類即取消（選填，不拖慢記帳） */
+      fillSubcategories(type, category, sub === current ? "" : sub);
+    });
     grid.appendChild(btn);
   });
 }
@@ -1703,7 +1876,7 @@ function editEntry(id) {
   document.getElementById("f-id").value = e.id;
   document.getElementById("f-type").value = e.type;
   renderTypeGrid();
-  fillCategories(e.type, e.category);
+  fillCategories(e.type, e.category, e.subcategory);
   renderAccountGrid(e.accountId || "");
   syncAccountFieldVisibility();
   document.getElementById("f-amount").value = e.amount;
@@ -2232,7 +2405,7 @@ function init() {
       ? "" : document.getElementById("f-account").value;
     var entry = addEntry(parsed);
     var acct = entry.accountId ? accountById(entry.accountId) : null;
-    feedback.textContent = "已入帳：" + TYPE_LABELS[entry.type] + "・" + entry.category +
+    feedback.textContent = "已入帳：" + TYPE_LABELS[entry.type] + "・" + categoryLabel(entry.category, entry.subcategory) +
       " " + fmt(entry.amount) + "（" + entry.note + "）" +
       (acct ? "，" + accountFieldLabel(entry.type) + "：" + acct.name +
         "，餘額 " + fmt(accountBalance(acct)) : "");
@@ -2259,6 +2432,7 @@ function init() {
     var data = {
       type: document.getElementById("f-type").value,
       category: document.getElementById("f-category").value,
+      subcategory: document.getElementById("f-subcategory").value,
       amount: Number(document.getElementById("f-amount").value) || 0,
       date: normalizeDate(document.getElementById("f-date").value),
       note: document.getElementById("f-note").value.trim(),
@@ -2286,7 +2460,7 @@ function init() {
     resetForm();
     switchTab("home");
     var savedAcct = data.accountId ? accountById(data.accountId) : null;
-    showToast((id ? "已更新：" : "已入帳：") + TYPE_LABELS[data.type] + "・" + data.category + " " + fmt(data.amount) +
+    showToast((id ? "已更新：" : "已入帳：") + TYPE_LABELS[data.type] + "・" + categoryLabel(data.category, validSubcategory(data.type, data.category, data.subcategory)) + " " + fmt(data.amount) +
       (savedAcct ? "，" + accountFieldLabel(data.type) + " " + savedAcct.name +
         " 餘額 " + fmt(accountBalance(savedAcct)) : ""));
   });
@@ -2467,7 +2641,7 @@ function init() {
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var payload = {
-      app: "bookkeeping-pwa", version: 5, exportedAt: new Date().toISOString(),
+      app: "bookkeeping-pwa", version: 6, exportedAt: new Date().toISOString(),
       settings: state.settings, entries: state.entries,
       accounts: state.accounts, holdings: state.holdings || [], goals: state.goals || [],
       recurring: state.recurring || [], defaultAccountId: state.defaultAccountId

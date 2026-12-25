@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FinBook">
 <title>FinBook</title>
-<link rel="manifest" href="manifest.webmanifest?v=53">
+<link rel="manifest" href="manifest.webmanifest?v=54">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=48">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=48">
-<link rel="stylesheet" href="styles.css?v=53">
+<link rel="stylesheet" href="styles.css?v=54">
 </head>
 <body>
 <header class="app-header">
@@ -115,6 +115,7 @@
         <input type="hidden" id="f-id">
         <input type="hidden" id="f-type" value="expense">
         <input type="hidden" id="f-category" value="">
+        <input type="hidden" id="f-subcategory" value="">
         <label class="amount-label"><span data-icon="coin" class="label-icon"></span>金額（NT$）
           <input id="f-amount" class="amount-input" type="number" inputmode="decimal" min="0" step="1" required placeholder="0">
         </label>
@@ -122,6 +123,8 @@
         <div id="f-type-grid" class="segmented" role="group" aria-label="類型"></div>
         <div class="field-label">分類</div>
         <div id="f-category-grid" class="category-grid" role="group" aria-label="分類"></div>
+        <div class="field-label" id="f-subcategory-label">子分類（選填）</div>
+        <div id="f-subcategory-grid" class="chip-grid subcategory-grid" role="group" aria-label="子分類"></div>
         <div class="two-col">
           <label><span data-icon="calendar" class="label-icon"></span>日期
             <input id="f-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2026-12-19" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})" required>
@@ -396,6 +399,6 @@
   <button data-tab="settings" data-icon="target"><span>計劃</span></button>
 </nav>
 
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
