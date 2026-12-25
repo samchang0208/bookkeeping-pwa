@@ -384,6 +384,59 @@ function normalizeHoldings(list) {
     };
   });
 }
+/* 計劃目標：使用者自訂還款/存錢目標，進度手動維護（快速加金額），不與記帳紀錄連動，避免重複計算 */
+var GOAL_TYPE_LABELS = { repay: "還款", save: "存錢" };
+function validDateStr(v) {
+  var m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "";
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  var ok = d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+  return ok ? v : "";
+}
+function normalizeGoals(list) {
+  if (!Array.isArray(list)) return [];
+  var seen = {};
+  return list.filter(function (g) {
+    return g && typeof g.name === "string" && g.name.trim() && (Number(g.targetAmount) || 0) > 0;
+  }).map(function (g) {
+    var id = typeof g.id === "string" && g.id && !seen[g.id] ? g.id : uid();
+    seen[id] = true;
+    return {
+      id: id,
+      name: g.name.trim(),
+      type: GOAL_TYPE_LABELS[g.type] ? g.type : "save",
+      targetAmount: Math.max(0, Number(g.targetAmount) || 0),
+      currentAmount: Math.max(0, Number(g.currentAmount) || 0),
+      targetDate: validDateStr(g.targetDate),
+      monthlyAmount: Math.max(0, Number(g.monthlyAmount) || 0),
+      createdAt: Number(g.createdAt) || 0
+    };
+  });
+}
+function goalStats(g, now) {
+  now = now || new Date();
+  var target = Math.max(0, Number(g.targetAmount) || 0);
+  var current = Math.max(0, Number(g.currentAmount) || 0);
+  var remaining = Math.max(0, target - current);
+  var pct = target > 0 ? Math.min(100, current / target * 100) : 0;
+  var monthly = Math.max(0, Number(g.monthlyAmount) || 0);
+  var monthsToFinish = remaining <= 0 ? 0 : (monthly > 0 ? Math.ceil(remaining / monthly) : null);
+  var requiredMonthly = null, monthsLeft = null, overdue = false;
+  if (g.targetDate && remaining > 0) {
+    var td = new Date(g.targetDate + "T00:00:00");
+    if (!isNaN(td)) {
+      monthsLeft = (td.getFullYear() - now.getFullYear()) * 12 + (td.getMonth() - now.getMonth());
+      if (td.getDate() < now.getDate()) monthsLeft -= 1;
+      if (monthsLeft < 0) { overdue = true; requiredMonthly = remaining; }
+      else requiredMonthly = Math.ceil(remaining / Math.max(1, monthsLeft));
+    }
+  }
+  return {
+    target: target, current: current, remaining: remaining, pct: pct,
+    done: remaining <= 0, monthly: monthly, monthsToFinish: monthsToFinish,
+    requiredMonthly: requiredMonthly, monthsLeft: monthsLeft, overdue: overdue
+  };
+}
 function holdingStats(h) {
   var shares = Number(h.shares) || 0;
   var cost = shares * (Number(h.costPrice) || 0);
@@ -441,7 +494,7 @@ var KEYWORD_RULES = [
   [["日用品", "衛生紙", "清潔", "家具", "家電"], "expense", "居家物業"]
 ];
 
-/* 通用範例值（開源版不放任何個人數字）；第一次使用請到「設定」改成自己的，
+/* 通用範例值（開源版不放任何個人數字）；第一次使用請到「計劃」分頁下方設定改成自己的，
    或匯入自己的備份 JSON。個人備份檔已被 .gitignore 排除，不要推上 GitHub。 */
 var DEFAULT_SETTINGS = {
   salary: 50000,
@@ -468,6 +521,7 @@ function loadState() {
         parsed.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
         parsed.accounts = normalizeAccounts(parsed.accounts);
         parsed.holdings = normalizeHoldings(parsed.holdings);
+        parsed.goals = normalizeGoals(parsed.goals);
         if (!parsed.accounts.some(function (a) { return a.id === parsed.defaultAccountId; })) {
           parsed.defaultAccountId = parsed.accounts.length ? parsed.accounts[0].id : "";
         }
@@ -475,7 +529,7 @@ function loadState() {
       }
     }
   } catch (e) { /* 損壞則用預設 */ }
-  return { entries: [], accounts: [], holdings: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+  return { entries: [], accounts: [], holdings: [], goals: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
 }
 function saveState() {
   try {
@@ -618,43 +672,6 @@ function templates() {
     { label: "公司提撥 " + fmt(s.trustCompany), type: "company", category: "公司信託提撥", amount: s.trustCompany },
     { label: "女友協助 " + fmt(s.partner), type: "income", category: "女友協助還款", amount: s.partner }
   ];
-}
-
-/* ---------- 還款計畫計算 ---------- */
-function vestingPercent(trustStartDate, now) {
-  var start = new Date(trustStartDate + "T00:00:00");
-  if (isNaN(start)) return 0;
-  var months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-  if (now.getDate() < start.getDate()) months -= 1;
-  if (months < 0) return 0; /* 尚未開始參加 */
-  if (months < 24) return 20;
-  if (months < 48) return 40;
-  if (months < 72) return 80;
-  return 100;
-}
-function planStats(now) {
-  now = now || new Date();
-  var s = state.settings;
-  /* 女友協助還款依計畫直接沖一般貸款，自動計入已還本金，不要再另外記一筆轉移 */
-  var repaid = sum(state.entries, "transfer", "還一般貸款本金")
-    + sum(state.entries, "income", "女友協助還款");
-  var loanBalance = Math.max(0, s.loanInitial - repaid);
-  var reserveTotal = sum(state.entries, "transfer", "存預備金");
-  var year = String(now.getFullYear());
-  var reserveThisYear = state.entries.reduce(function (acc, e) {
-    return acc + (e.type === "transfer" && e.category === "存預備金" && (e.date || "").slice(0, 4) === year
-      ? Number(e.amount) || 0 : 0);
-  }, 0);
-  var trustOwn = sum(state.entries, "transfer", "持股信託自提");
-  var trustCompany = sum(state.entries, "company", "公司信託提撥");
-  var vest = vestingPercent(s.trustStartDate, now);
-  return {
-    repaid: repaid, loanBalance: loanBalance,
-    reserveTotal: reserveTotal, reserveThisYear: reserveThisYear,
-    reserveRemainingThisYear: Math.max(0, s.reserveTargetPerYear - reserveThisYear),
-    trustOwn: trustOwn, trustCompany: trustCompany, vesting: vest,
-    trustVestedValue: trustOwn + trustCompany * vest / 100
-  };
 }
 
 /* ---------- 畫面渲染 ---------- */
@@ -1164,40 +1181,91 @@ function renderHome() {
   document.getElementById("recent-empty").hidden = recent.length > 0;
 }
 
-function renderPlan() {
-  var s = state.settings, p = planStats();
-  document.getElementById("plan-loan-balance").textContent = fmt(p.loanBalance);
-  var loanPct = s.loanInitial > 0 ? Math.min(100, p.repaid / s.loanInitial * 100) : 0;
-  document.getElementById("plan-loan-bar").style.width = loanPct + "%";
-  document.getElementById("plan-loan-detail").textContent =
-    "初始 " + fmt(s.loanInitial) + "，已提前還本金 " + fmt(p.repaid) +
-    "（" + loanPct.toFixed(1) + "%）。女友協助還款自動計入，勿重複記。";
-
-  document.getElementById("plan-reserve-total").textContent = fmt(p.reserveTotal);
-  var reservePct = s.reserveTargetPerYear > 0
-    ? Math.min(100, p.reserveThisYear / s.reserveTargetPerYear * 100) : 0;
-  document.getElementById("plan-reserve-bar").style.width = reservePct + "%";
-  document.getElementById("plan-reserve-detail").textContent =
-    "今年已存 " + fmt(p.reserveThisYear) + " / 目標 " + fmt(s.reserveTargetPerYear) +
-    "，還差 " + fmt(p.reserveRemainingThisYear) + "。";
-
-  document.getElementById("plan-trust-total").textContent = fmt(p.trustOwn + p.trustCompany);
-  document.getElementById("plan-trust-detail").textContent =
-    "自提累積 " + fmt(p.trustOwn) + "，公司提撥累積 " + fmt(p.trustCompany) +
-    "，目前年資比例 " + p.vesting + "%，可領估計 " + fmt(p.trustVestedValue) +
-    "（未計股價漲跌）。起始日 " + s.trustStartDate + "，滿 6 年 100%。";
-
-  var advice;
-  if (p.loanBalance <= 0) {
-    advice = "一般貸款已還清，之後的獎金/分紅可轉去預備金或投資。";
-  } else if (p.reserveRemainingThisYear > 0) {
-    advice = "下一筆分紅先補預備金 " + fmt(p.reserveRemainingThisYear) +
-      "，超出的部分還一般貸款；三節獎金與協助還款全數還一般貸款。";
-  } else {
-    advice = "今年預備金已達標，之後的分紅、三節獎金與協助還款全數還一般貸款（餘額 " +
-      fmt(p.loanBalance) + "）。";
+function goalById(id) {
+  return (state.goals || []).find(function (g) { return g.id === id; }) || null;
+}
+function renderGoalTypeGrid() {
+  var grid = document.getElementById("g-type-grid");
+  if (!grid) return;
+  var current = document.getElementById("g-type").value;
+  grid.innerHTML = "";
+  Object.keys(GOAL_TYPE_LABELS).forEach(function (type) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg" + (type === current ? " selected" : "");
+    btn.innerHTML = icon(type === "repay" ? "landmark" : "piggy") + "<span>" + GOAL_TYPE_LABELS[type] + "</span>";
+    btn.setAttribute("aria-pressed", type === current ? "true" : "false");
+    btn.addEventListener("click", function () {
+      document.getElementById("g-type").value = type;
+      renderGoalTypeGrid();
+    });
+    grid.appendChild(btn);
+  });
+  document.getElementById("g-current-label").textContent =
+    current === "repay" ? "目前已還（NT$）" : "目前已存（NT$）";
+}
+function goalListItem(g) {
+  var st = goalStats(g);
+  var verb = g.type === "repay" ? "已還" : "已存";
+  var lines = [];
+  lines.push(verb + " " + fmt(st.current) + " / 目標 " + fmt(st.target) +
+    (st.done ? "，已達成 🎉" : "，還差 " + fmt(st.remaining)));
+  if (!st.done && st.monthsToFinish != null) {
+    lines.push("每月 " + fmt(st.monthly) + "，約 " + st.monthsToFinish + " 個月完成");
   }
-  document.getElementById("plan-advice").textContent = advice;
+  if (!st.done && g.targetDate) {
+    lines.push(st.overdue
+      ? "目標日期 " + g.targetDate + " 已過期，還差 " + fmt(st.remaining)
+      : "目標日期 " + g.targetDate + "，每月需 " + fmt(st.requiredMonthly));
+  }
+  return '<div class="goal-item">' +
+    '<div class="goal-head"><span class="goal-name">' + icon(g.type === "repay" ? "landmark" : "piggy") +
+    esc(g.name) + '</span><span class="goal-badge">' + GOAL_TYPE_LABELS[g.type] + "</span>" +
+    '<span class="goal-pct">' + st.pct.toFixed(1) + "%</span>" +
+    '<span class="entry-actions">' +
+    '<button data-goal-action="edit" data-id="' + g.id + '" title="編輯" aria-label="編輯目標">' + icon("pen") + "</button>" +
+    '<button data-goal-action="delete" data-id="' + g.id + '" title="刪除" aria-label="刪除目標">' + icon("trash") + "</button>" +
+    "</span></div>" +
+    '<div class="progress"><div class="bar" style="width:' + st.pct + '%"></div></div>' +
+    '<p class="hint goal-detail">' + esc(lines.join("；")) + "</p>" +
+    (st.done ? "" :
+      '<div class="goal-quick"><input type="number" inputmode="decimal" min="0" step="1" placeholder="快速加金額" ' +
+      'data-goal-add-input="' + g.id + '" aria-label="快速加金額">' +
+      '<button type="button" class="ghost small-btn" data-goal-action="add" data-id="' + g.id + '">+' +
+      (g.type === "repay" ? "還款" : "存入") + "</button></div>") +
+    "</div>";
+}
+function renderGoals() {
+  var goals = state.goals || [];
+  document.getElementById("goal-list").innerHTML = goals.map(goalListItem).join("");
+  document.getElementById("goal-empty").hidden = goals.length > 0;
+}
+function resetGoalForm() {
+  document.getElementById("goal-form").reset();
+  document.getElementById("g-id").value = "";
+  document.getElementById("g-type").value = "save";
+  renderGoalTypeGrid();
+  document.getElementById("goal-form-title").innerHTML = icon("plus") + "新增目標";
+  document.getElementById("g-submit").textContent = "新增目標";
+  document.getElementById("g-cancel").hidden = true;
+}
+function editGoal(id) {
+  var g = goalById(id);
+  if (!g) return;
+  switchTab("settings");
+  document.getElementById("g-id").value = g.id;
+  document.getElementById("g-name").value = g.name;
+  document.getElementById("g-type").value = g.type;
+  renderGoalTypeGrid();
+  document.getElementById("g-target").value = g.targetAmount;
+  document.getElementById("g-current").value = g.currentAmount;
+  document.getElementById("g-date").value = g.targetDate || "";
+  document.getElementById("g-monthly").value = g.monthlyAmount || "";
+  document.getElementById("goal-form-title").innerHTML = icon("pen") + "編輯目標";
+  document.getElementById("g-submit").textContent = "儲存修改";
+  document.getElementById("g-cancel").hidden = false;
+  document.getElementById("goal-form").scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("g-name").focus();
 }
 
 function renderReport() {
@@ -1243,13 +1311,10 @@ function renderSettings() {
   document.getElementById("s-trust-company").value = s.trustCompany;
   document.getElementById("s-partner").value = s.partner;
   document.getElementById("s-mortgage-interest").value = s.mortgageInterest;
-  document.getElementById("s-loan-initial").value = s.loanInitial;
-  document.getElementById("s-reserve-target").value = s.reserveTargetPerYear;
-  document.getElementById("s-trust-start").value = s.trustStartDate;
 }
 
 function renderAll() {
-  renderHome(); renderPlan(); renderReport(); renderAccounts();
+  renderHome(); renderGoals(); renderReport(); renderAccounts();
 }
 
 /* ---------- 表單與互動 ---------- */
@@ -1360,7 +1425,7 @@ function switchTab(name) {
   });
   window.scrollTo(0, 0);
   if (name === "accounts") { renderAssets(); renderAccounts(); }
-  if (name === "settings") { renderPlan(); }
+  if (name === "settings") { renderGoals(); }
   /* 進入記一筆頁時，確保選中的帳戶 chip 在橫向捲動可視範圍內 */
   if (name === "add") {
     requestAnimationFrame(function () { scrollSelectedAccountChip("auto"); });
@@ -1970,6 +2035,28 @@ function init() {
       }
       return;
     }
+    var gbtn = ev.target.closest("button[data-goal-action]");
+    if (gbtn) {
+      var goal = goalById(gbtn.dataset.id);
+      if (goal && gbtn.dataset.goalAction === "edit") editGoal(goal.id);
+      if (goal && gbtn.dataset.goalAction === "delete") {
+        if (confirm("刪除目標「" + goal.name + "」？")) {
+          state.goals = state.goals.filter(function (x) { return x.id !== goal.id; });
+          if (document.getElementById("g-id").value === goal.id) resetGoalForm();
+          saveState(); renderGoals();
+        }
+      }
+      if (goal && gbtn.dataset.goalAction === "add") {
+        var input = document.querySelector('[data-goal-add-input="' + goal.id + '"]');
+        var add = Math.max(0, Number(input && input.value) || 0);
+        if (!(add > 0)) { if (input) input.focus(); return; }
+        goal.currentAmount = Math.max(0, (Number(goal.currentAmount) || 0) + add);
+        saveState(); renderGoals();
+        showToast("「" + goal.name + "」" + (goal.type === "repay" ? "已還" : "已存") +
+          " " + fmt(goal.currentAmount) + " / " + fmt(goal.targetAmount));
+      }
+      return;
+    }
     var btn = ev.target.closest("button[data-action]");
     if (!btn) return;
     if (btn.dataset.action === "edit") editEntry(btn.dataset.id);
@@ -1983,25 +2070,56 @@ function init() {
 
   document.getElementById("report-month").addEventListener("change", renderReport);
 
+  renderGoalTypeGrid();
+  document.getElementById("g-cancel").addEventListener("click", resetGoalForm);
+  document.getElementById("goal-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var feedback = document.getElementById("goal-feedback");
+    var name = document.getElementById("g-name").value.trim();
+    var target = Math.max(0, Number(document.getElementById("g-target").value) || 0);
+    if (!name || !(target > 0)) {
+      feedback.textContent = "請填目標名稱和大於 0 的目標金額。";
+      return;
+    }
+    var rawDate = document.getElementById("g-date").value.trim();
+    var data = {
+      name: name,
+      type: GOAL_TYPE_LABELS[document.getElementById("g-type").value]
+        ? document.getElementById("g-type").value : "save",
+      targetAmount: target,
+      currentAmount: Math.max(0, Number(document.getElementById("g-current").value) || 0),
+      targetDate: rawDate ? validDateStr(normalizeDate(rawDate)) : "",
+      monthlyAmount: Math.max(0, Number(document.getElementById("g-monthly").value) || 0)
+    };
+    var id = document.getElementById("g-id").value;
+    if (id && goalById(id)) {
+      Object.assign(goalById(id), data);
+      feedback.textContent = "目標已更新：" + name;
+    } else {
+      if (!Array.isArray(state.goals)) state.goals = [];
+      state.goals.push(Object.assign({ id: uid(), createdAt: Date.now() }, data));
+      feedback.textContent = "已新增目標：" + name;
+    }
+    saveState(); renderGoals(); resetGoalForm();
+  });
+
   document.getElementById("settings-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var num = function (id) { return Math.max(0, Number(document.getElementById(id).value) || 0); };
-    state.settings = {
+    state.settings = Object.assign({}, state.settings, {
       salary: num("s-salary"), household: num("s-household"), etf: num("s-etf"),
       trustOwn: num("s-trust-own"), trustCompany: num("s-trust-company"),
-      partner: num("s-partner"), mortgageInterest: num("s-mortgage-interest"),
-      loanInitial: num("s-loan-initial"), reserveTargetPerYear: num("s-reserve-target"),
-      trustStartDate: document.getElementById("s-trust-start").value ? normalizeDate(document.getElementById("s-trust-start").value) : DEFAULT_SETTINGS.trustStartDate
-    };
+      partner: num("s-partner"), mortgageInterest: num("s-mortgage-interest")
+    });
     saveState(); renderSettings(); renderAll();
     document.getElementById("settings-feedback").textContent = "設定已儲存。";
   });
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var payload = {
-      app: "bookkeeping-pwa", version: 3, exportedAt: new Date().toISOString(),
+      app: "bookkeeping-pwa", version: 4, exportedAt: new Date().toISOString(),
       settings: state.settings, entries: state.entries,
-      accounts: state.accounts, holdings: state.holdings || [], defaultAccountId: state.defaultAccountId
+      accounts: state.accounts, holdings: state.holdings || [], goals: state.goals || [], defaultAccountId: state.defaultAccountId
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
@@ -2022,12 +2140,13 @@ function init() {
       state.entries = normalizeEntries(data.entries);
       state.accounts = normalizeAccounts(data.accounts);
       state.holdings = normalizeHoldings(data.holdings);
+      state.goals = normalizeGoals(data.goals);
       state.defaultAccountId = state.accounts.some(function (a) { return a.id === data.defaultAccountId; })
         ? data.defaultAccountId : (state.accounts.length ? state.accounts[0].id : "");
       state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
-      saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm();
+      saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm();
       feedback.textContent = "已匯入 " + state.entries.length + " 筆紀錄、" +
-        state.accounts.length + " 個帳戶、" + state.holdings.length + " 檔持股。";
+        state.accounts.length + " 個帳戶、" + state.holdings.length + " 檔持股、" + state.goals.length + " 個目標。";
     }).catch(function () {
       feedback.textContent = "匯入失敗：檔案不是有效的備份 JSON。";
     });
@@ -2036,9 +2155,9 @@ function init() {
 
   document.getElementById("btn-clear").addEventListener("click", function () {
     if (!confirm("確定清除全部紀錄與設定？此動作無法復原。")) return;
-    state = { entries: [], accounts: [], holdings: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+    state = { entries: [], accounts: [], holdings: [], goals: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
     expandedHoldingId = "";
-    saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm();
+    saveState(); renderSettings(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm();
   });
 
   renderSettings();

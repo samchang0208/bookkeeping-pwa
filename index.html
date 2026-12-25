@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FinBook">
 <title>FinBook</title>
-<link rel="manifest" href="manifest.webmanifest?v=49">
+<link rel="manifest" href="manifest.webmanifest?v=50">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=48">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=48">
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 <header class="app-header">
@@ -274,36 +274,50 @@
     </div>
   </section>
 
-  <!-- 設定 -->
+  <!-- 計劃 -->
   <section id="tab-settings" class="tab-panel">
     <div class="card">
-      <h2 data-icon="target">還款計畫</h2>
-      <p class="hint">一般貸款、緊急預備金與員工持股信託的進度都在這裡；相關金額可在下方「個人設定」調整。</p>
+      <h2 data-icon="target">我的計劃</h2>
+      <p class="hint">自己設定還款或存錢目標，進度手動更新（可用下方快速加金額），不會和記帳紀錄重複計算。</p>
+      <div id="goal-list"></div>
+      <p id="goal-empty" class="hint">還沒有目標，在下方新增第一個吧，例如「還清貸款」或「緊急預備金」。</p>
     </div>
     <div class="card">
-      <h2 data-icon="landmark">一般貸款</h2>
-      <div class="big-number" id="plan-loan-balance">—</div>
-      <div class="progress"><div id="plan-loan-bar" class="bar"></div></div>
-      <p class="hint" id="plan-loan-detail"></p>
+      <h2 id="goal-form-title" data-icon="plus">新增目標</h2>
+      <form id="goal-form">
+        <input type="hidden" id="g-id">
+        <input type="hidden" id="g-type" value="save">
+        <label><span data-icon="target" class="label-icon"></span>目標名稱
+          <input id="g-name" type="text" placeholder="例如：緊急預備金" autocomplete="off" required>
+        </label>
+        <div class="field-label">類型</div>
+        <div id="g-type-grid" class="segmented" role="group" aria-label="目標類型"></div>
+        <div class="two-col">
+          <label><span data-icon="coin" class="label-icon"></span>目標金額（NT$）
+            <input id="g-target" type="number" inputmode="decimal" min="0" step="1" placeholder="100000" required>
+          </label>
+          <label><span data-icon="wallet" class="label-icon"></span><span id="g-current-label">目前已存（NT$）</span>
+            <input id="g-current" type="number" inputmode="decimal" min="0" step="1" placeholder="0">
+          </label>
+        </div>
+        <div class="two-col">
+          <label><span data-icon="calendar" class="label-icon"></span>目標日期（可留空）
+            <input id="g-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2027-12-31" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})">
+          </label>
+          <label><span data-icon="trending" class="label-icon"></span>每月預計金額（可留空）
+            <input id="g-monthly" type="number" inputmode="decimal" min="0" step="1" placeholder="5000">
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="g-submit" class="primary">新增目標</button>
+          <button type="button" id="g-cancel" class="ghost" hidden>取消編輯</button>
+        </div>
+        <p id="goal-feedback" class="feedback" role="status"></p>
+      </form>
     </div>
     <div class="card">
-      <h2 data-icon="safe">緊急預備金</h2>
-      <div class="big-number" id="plan-reserve-total">—</div>
-      <div class="progress"><div id="plan-reserve-bar" class="bar"></div></div>
-      <p class="hint" id="plan-reserve-detail"></p>
-    </div>
-    <div class="card">
-      <h2 data-icon="layers">員工持股信託</h2>
-      <div class="big-number" id="plan-trust-total">—</div>
-      <p class="hint" id="plan-trust-detail"></p>
-    </div>
-    <div class="card">
-      <h2 data-icon="compass">分配建議</h2>
-      <p id="plan-advice" class="advice"></p>
-    </div>
-    <div class="card">
-      <h2 data-icon="gear">個人設定</h2>
-      <p class="hint">還款計畫用的金額，改成你自己的即可。</p>
+      <h2 data-icon="gear">設定</h2>
+      <p class="hint">每月範本金額，改成你自己的即可。</p>
       <form id="settings-form">
         <div class="field-label group-label">每月範本金額</div>
         <label><span data-icon="briefcase" class="label-icon"></span>薪資<input id="s-salary" type="number" min="0" step="1"></label>
@@ -313,10 +327,6 @@
         <label><span data-icon="award" class="label-icon"></span>公司信託提撥<input id="s-trust-company" type="number" min="0" step="1"></label>
         <label><span data-icon="heart" class="label-icon"></span>女友協助還款<input id="s-partner" type="number" min="0" step="1"></label>
         <label><span data-icon="percent" class="label-icon"></span>房貸利息（估）<input id="s-mortgage-interest" type="number" min="0" step="1"></label>
-        <div class="field-label group-label">還款計畫</div>
-        <label><span data-icon="landmark" class="label-icon"></span>一般貸款初始餘額<input id="s-loan-initial" type="number" min="0" step="1"></label>
-        <label><span data-icon="safe" class="label-icon"></span>每年預備金目標<input id="s-reserve-target" type="number" min="0" step="1"></label>
-        <label><span data-icon="calendar" class="label-icon"></span>信託參加起始日<input id="s-trust-start" type="text" inputmode="numeric" autocomplete="off" placeholder="2027-01-01" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})"></label>
         <button type="submit" class="primary">儲存設定</button>
         <p id="settings-feedback" class="feedback" role="status"></p>
       </form>
@@ -345,9 +355,9 @@
   <button data-tab="add" data-icon="pen"><span>記一筆</span></button>
   <button data-tab="accounts" data-icon="wallet"><span>帳戶</span></button>
   <button data-tab="report" data-icon="chart"><span>月報</span></button>
-  <button data-tab="settings" data-icon="gear"><span>設定</span></button>
+  <button data-tab="settings" data-icon="target"><span>計劃</span></button>
 </nav>
 
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>
