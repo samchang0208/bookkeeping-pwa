@@ -65,7 +65,11 @@ var ICON_PATHS = {
   plane: '<path d="M3 11l18-7-6 16-3.5-6.5z"/><path d="M11.5 13.5L21 4"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.1 0 3 6 1.6 6 4.2 0 1.2-1.3 2.1-3 2.1-1.3 0-2.5-.5-3.2-1.5"/>',
   chevron: '<path d="M6 9.5l6 6 6-6"/>',
-  scale: '<path d="M12 4v16M6 20h12"/><path d="M12 6H5m7 0h7"/><path d="M5 6l-2.5 6a3.8 3.8 0 0 0 5 0zM19 6l-2.5 6a3.8 3.8 0 0 0 5 0z"/>'
+  scale: '<path d="M12 4v16M6 20h12"/><path d="M12 6H5m7 0h7"/><path d="M5 6l-2.5 6a3.8 3.8 0 0 0 5 0zM19 6l-2.5 6a3.8 3.8 0 0 0 5 0z"/>',
+  zap: '<path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/>',
+  wifi: '<path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10.5 10.5 0 0 1 13 0M8.6 16a6 6 0 0 1 6.8 0"/><circle cx="12" cy="19.5" r="1.1"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  parking: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M10 17V7h3.5a3 3 0 0 1 0 6H10"/>'
 };
 var CATEGORY_ICONS = {
   "食品酒水": "utensils", "居家物業": "home", "行車交通": "car", "交流通訊": "chat",
@@ -86,7 +90,18 @@ function icon(name, cls) {
     'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ' +
     'aria-hidden="true">' + body + "</svg>";
 }
-function categoryIcon(category, cls) { return icon(CATEGORY_ICONS[category] || "dots", cls); }
+var RECURRING_CATEGORY_ICONS = {
+  "房貸": "home", "信貸": "percent", "車貸": "car", "信用卡費": "card",
+  "保險費": "shield", "房租": "key", "管理費": "building", "水電瓦斯": "zap",
+  "電信費": "smartphone", "網路費": "wifi", "學費/補習": "book",
+  "健身房": "dumbbell", "停車費": "parking", "定期定額投資": "pie",
+  "孝親費": "heart", "其他定期": "dots",
+  "租金收入": "key", "股息/利息": "coin", "兼職收入": "clock",
+  "補助": "gift", "其他定期收入": "plus"
+};
+function categoryIcon(category, cls) {
+  return icon(CATEGORY_ICONS[category] || RECURRING_CATEGORY_ICONS[category] || "dots", cls);
+}
 
 /* ---------- 帳戶圖示：依名稱自動推薦，使用者可自選 ---------- */
 var ACCOUNT_ICON_OPTIONS = [
@@ -416,6 +431,62 @@ function normalizeGoals(list) {
 
 /* 每月定期收入/支出：在記一筆頁設定、首頁顯示；一鍵入帳本月，postedMonths 防重複 */
 var RECURRING_TYPE_LABELS = { income: "收入", expense: "支出" };
+/* 定期專屬分類：跟一般記帳分類區隔（房貸/信貸/保險等固定項目），入帳時再對應回一般分類讓月報一致 */
+var RECURRING_CATEGORIES = {
+  expense: ["房貸", "信貸", "車貸", "信用卡費", "保險費", "房租", "管理費", "水電瓦斯",
+    "電信費", "網路費", "訂閱服務", "學費/補習", "健身房", "停車費", "定期定額投資",
+    "孝親費", "公費", "其他定期"],
+  income: ["薪資", "租金收入", "股息/利息", "兼職收入", "補助", "其他定期收入"]
+};
+/* 入帳對應：定期分類 → [紀錄類型, 一般分類]。定期定額投資屬轉移（不算支出），其餘維持收入/支出 */
+var RECURRING_POST_MAP = {
+  "房貸": ["expense", "房屋持有成本"], "信貸": ["expense", "金融保險"],
+  "車貸": ["expense", "行車交通"], "信用卡費": ["expense", "金融保險"],
+  "保險費": ["expense", "金融保險"], "房租": ["expense", "房屋持有成本"],
+  "管理費": ["expense", "房屋持有成本"], "水電瓦斯": ["expense", "房屋持有成本"],
+  "電信費": ["expense", "交流通訊"], "網路費": ["expense", "交流通訊"],
+  "訂閱服務": ["expense", "訂閱服務"], "學費/補習": ["expense", "進修學習"],
+  "健身房": ["expense", "運動健身"], "停車費": ["expense", "行車交通"],
+  "定期定額投資": ["transfer", "ETF投入"], "孝親費": ["expense", "人情往來"],
+  "公費": ["expense", "公費"], "其他定期": ["expense", "其他雜項"],
+  "薪資": ["income", "薪資"], "租金收入": ["income", "其他收入"],
+  "股息/利息": ["income", "投資收益"], "兼職收入": ["income", "其他收入"],
+  "補助": ["income", "其他收入"], "其他定期收入": ["income", "其他收入"]
+};
+/* 舊版定期項目用一般分類，遷移到定期分類：先看名稱關鍵字，再看舊分類對應，最後其他定期 */
+var LEGACY_RECURRING_CATEGORY_MAP = {
+  expense: { "交流通訊": "電信費", "進修學習": "學費/補習", "金融保險": "保險費",
+    "房屋持有成本": "管理費", "房貸利息": "房貸", "公費": "公費",
+    "運動健身": "健身房", "訂閱服務": "訂閱服務" },
+  income: { "薪資": "薪資", "分紅": "股息/利息", "投資收益": "股息/利息" }
+};
+function inferRecurringCategory(type, name) {
+  var n = String(name || "");
+  var rules = type === "income" ? [
+    [/薪資|薪水|工資/, "薪資"], [/租金|房租收入/, "租金收入"],
+    [/股息|配息|利息|分紅/, "股息/利息"], [/兼職|外快|打工/, "兼職收入"],
+    [/補助|津貼/, "補助"]
+  ] : [
+    [/房貸/, "房貸"], [/信貸|信用貸款/, "信貸"], [/車貸/, "車貸"],
+    [/信用卡/, "信用卡費"], [/保險|保費/, "保險費"], [/房租|租金/, "房租"],
+    [/管理費/, "管理費"], [/水電|電費|水費|瓦斯/, "水電瓦斯"],
+    [/電信|手機費|電話費/, "電信費"], [/網路|寬頻/, "網路費"],
+    [/訂閱|netflix|spotify|icloud/i, "訂閱服務"], [/學費|補習|課程/, "學費/補習"],
+    [/健身/, "健身房"], [/停車/, "停車費"], [/定期定額|etf|投資/i, "定期定額投資"],
+    [/孝親|給爸媽|給父母/, "孝親費"], [/公費/, "公費"]
+  ];
+  for (var i = 0; i < rules.length; i++) if (rules[i][0].test(n)) return rules[i][1];
+  return "";
+}
+function migrateRecurringCategory(type, category, name) {
+  var cats = RECURRING_CATEGORIES[type] || [];
+  if (cats.indexOf(category) !== -1) return category;
+  var inferred = inferRecurringCategory(type, name);
+  if (inferred) return inferred;
+  var legacy = (LEGACY_RECURRING_CATEGORY_MAP[type] || {})[category];
+  if (legacy) return legacy;
+  return type === "income" ? "其他定期收入" : "其他定期";
+}
 function normalizeRecurring(list) {
   if (!Array.isArray(list)) return [];
   var seen = {};
@@ -423,7 +494,6 @@ function normalizeRecurring(list) {
     return r && typeof r.name === "string" && r.name.trim() && Math.abs(Number(r.amount) || 0) > 0;
   }).map(function (r) {
     var type = RECURRING_TYPE_LABELS[r.type] ? r.type : "expense";
-    var cats = CATEGORIES[type] || [];
     var id = typeof r.id === "string" && r.id && !seen[r.id] ? r.id : uid();
     seen[id] = true;
     var posted = [];
@@ -436,7 +506,7 @@ function normalizeRecurring(list) {
       type: type,
       amount: Math.abs(Number(r.amount) || 0),
       day: Math.min(31, Math.max(1, Math.round(Number(r.day) || 1))),
-      category: cats.indexOf(r.category) !== -1 ? r.category : (cats[cats.length - 1] || ""),
+      category: migrateRecurringCategory(type, r.category, r.name),
       accountId: typeof r.accountId === "string" ? r.accountId : "",
       postedMonths: posted.sort(),
       createdAt: Number(r.createdAt) || 0
@@ -483,9 +553,10 @@ function postRecurring(id, now) {
   now = now || new Date();
   var ym = monthStr(now);
   if (recurringPosted(item, ym)) return null;
+  var mapped = RECURRING_POST_MAP[item.category] || [item.type, item.category];
   var entry = addEntry({
-    type: item.type,
-    category: item.category,
+    type: mapped[0],
+    category: mapped[1],
     amount: item.amount,
     date: todayStr(recurringDueDate(item, now.getFullYear(), now.getMonth())),
     note: item.name,
@@ -1418,7 +1489,7 @@ function renderRecurringTypeGrid() {
   });
 }
 function fillRecurringCategories(type, selected) {
-  var cats = CATEGORIES[type] || [];
+  var cats = RECURRING_CATEGORIES[type] || [];
   if (!selected || cats.indexOf(selected) === -1) selected = cats[0] || "";
   document.getElementById("r-category").value = selected;
   var grid = document.getElementById("r-category-grid");
@@ -1429,7 +1500,14 @@ function fillRecurringCategories(type, selected) {
     btn.className = "cat-chip" + (c === selected ? " selected" : "");
     btn.innerHTML = categoryIcon(c) + "<span>" + esc(c) + "</span>";
     btn.setAttribute("aria-pressed", c === selected ? "true" : "false");
-    btn.addEventListener("click", function () { fillRecurringCategories(type, c); });
+    btn.addEventListener("click", function () {
+      fillRecurringCategories(type, c);
+      /* 名稱空白（或還是上一個分類名）時自動帶入分類名，方便直接填金額 */
+      var nameInput = document.getElementById("r-name");
+      if (!nameInput.value.trim() || cats.indexOf(nameInput.value.trim()) !== -1) {
+        nameInput.value = c === "其他定期" || c === "其他定期收入" ? "" : c;
+      }
+    });
     grid.appendChild(btn);
   });
 }
@@ -2360,7 +2438,7 @@ function init() {
       ? document.getElementById("r-type").value : "expense";
     var data = {
       name: name, type: type, amount: amount, day: day,
-      category: document.getElementById("r-category").value,
+      category: migrateRecurringCategory(type, document.getElementById("r-category").value, name),
       accountId: document.getElementById("r-account").value
     };
     var id = document.getElementById("r-id").value;

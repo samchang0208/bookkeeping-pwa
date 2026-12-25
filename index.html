@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FinBook">
 <title>FinBook</title>
-<link rel="manifest" href="manifest.webmanifest?v=51">
+<link rel="manifest" href="manifest.webmanifest?v=52">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=48">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=48">
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
 <header class="app-header">
@@ -78,7 +78,7 @@
         <p class="hint">按「入帳」會以本月日期建立一筆紀錄，每項每月只能入帳一次。</p>
       </div>
       <div id="home-recurring-empty">
-        <p class="hint">還沒有定期收入或支出，到「記一筆」頁下方「每月定期」設定薪資、房租、訂閱等每月固定項目。</p>
+        <p class="hint">還沒有定期收入或支出，到「記一筆」頁下方「每月定期」設定房貸、保險、薪資等每月固定項目。</p>
         <button id="home-recurring-setup-btn" class="ghost" type="button">設定每月定期</button>
       </div>
     </div>
@@ -151,7 +151,7 @@
 
     <details id="recurring-details" class="card recurring-card">
       <summary data-icon="repeat">每月定期</summary>
-      <p class="hint">設定每月固定收入或支出（例如薪資、房租、訂閱），設定完會顯示在首頁下方，可在首頁一鍵入帳本月。</p>
+      <p class="hint">設定每月固定項目（房貸、信貸、保險、薪資等，分類與一般記帳分開），設定完會顯示在首頁下方，可在首頁一鍵入帳本月。</p>
       <ul id="recurring-list" class="entry-list recurring-list"></ul>
       <p id="recurring-empty" class="hint">還沒有每月定期項目，在下方新增第一個吧。</p>
       <form id="recurring-form">
@@ -161,7 +161,7 @@
         <input type="hidden" id="r-account" value="">
         <div class="field-label" id="recurring-form-title">新增每月定期</div>
         <label>名稱
-          <input id="r-name" type="text" placeholder="例如：薪資、房租、訂閱" autocomplete="off" required>
+          <input id="r-name" type="text" placeholder="選分類自動帶入，或自己填" autocomplete="off" required>
         </label>
         <div class="field-label">類型</div>
         <div id="r-type-grid" class="segmented" role="group" aria-label="定期類型"></div>
@@ -173,7 +173,7 @@
             <input id="r-day" type="number" inputmode="numeric" min="1" max="31" step="1" placeholder="1" required>
           </label>
         </div>
-        <div class="field-label">分類</div>
+        <div class="field-label">定期分類</div>
         <div id="r-category-grid" class="category-grid" role="group" aria-label="定期分類"></div>
         <div class="field-label" id="r-account-label">扣款帳戶</div>
         <div id="r-account-grid" class="chip-grid" role="group" aria-label="定期帳戶"></div>
@@ -396,6 +396,6 @@
   <button data-tab="settings" data-icon="target"><span>計劃</span></button>
 </nav>
 
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 </body>
 </html>
