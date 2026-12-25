@@ -1058,12 +1058,35 @@ function addEntry(data) {
 function parseNaturalLanguage(text) {
   var raw = String(text || "").trim();
   if (!raw) return null;
-  /* 金額取最後一個數字，避免「12/18 午餐 120」「買2杯咖啡 120」抓到日期或數量 */
-  var cleaned = raw.replace(/,/g, "");
-  var matches = Array.from(cleaned.matchAll(/(\d+(?:\.\d+)?)\s*(萬|千|k|K)?/g));
+  /* 日期片段（12/18、2026/12/18、12月18日）與已知 ETF 代號（0050、006208）
+     不是金額：只打代號或日期、沒寫金額時回傳 null，不入帳。金額取其餘
+     數字的最後一個，避免「買2杯咖啡 120」抓到數量；note 只移除選中的
+     金額，代號與日期文字保留。 */
+  var dateSpans = [];
+  Array.from(raw.matchAll(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})|(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?|(\d{1,2})月(\d{1,2})日/g))
+    .forEach(function (m) {
+      var month = Number(m[2] || m[4] || m[7]);
+      var day = Number(m[3] || m[5] || m[8]);
+      if (month < 1 || month > 12 || day < 1 || day > 31) return;
+      if (!m[7]) { /* 斜線/連字號日期不可是更長數字串的一部分 */
+        var before = m.index > 0 ? raw.charAt(m.index - 1) : "";
+        var after = raw.charAt(m.index + m[0].length);
+        if (/[\d\/-]/.test(before) || /[\d\/-]/.test(after)) return;
+      }
+      dateSpans.push([m.index, m.index + m[0].length]);
+    });
+  var matches = Array.from(raw.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(萬|千|k|K)?/g))
+    .filter(function (m) {
+      var start = m.index, end = m.index + m[0].length;
+      var inDate = dateSpans.some(function (s) { return start < s[1] && end > s[0]; });
+      if (inDate) return false;
+      var digits = m[1].replace(/,/g, "");
+      if (!m[2] && (digits === "0050" || digits === "006208")) return false;
+      return true;
+    });
   var amountMatch = matches.length ? matches[matches.length - 1] : null;
   if (!amountMatch) return null;
-  var amount = parseFloat(amountMatch[1]);
+  var amount = parseFloat(amountMatch[1].replace(/,/g, ""));
   if (amountMatch[2] === "萬") amount *= 10000;
   else if (amountMatch[2] === "千" || amountMatch[2] === "k" || amountMatch[2] === "K") amount *= 1000;
   if (!(amount > 0)) return null;
@@ -1075,11 +1098,8 @@ function parseNaturalLanguage(text) {
     var hit = rule[0].some(function (kw) { return lower.indexOf(kw.toLowerCase()) !== -1; });
     if (hit) { type = rule[1]; category = rule[2]; subcategory = rule[3] || ""; break; }
   }
-  var rawMatches = Array.from(raw.matchAll(/[\d,]+(?:\.\d+)?\s*(?:萬|千|k|K)?/g));
-  var lastRaw = rawMatches.length ? rawMatches[rawMatches.length - 1] : null;
-  var note = lastRaw
-    ? (raw.slice(0, lastRaw.index) + raw.slice(lastRaw.index + lastRaw[0].length)).trim()
-    : raw;
+  var note = (raw.slice(0, amountMatch.index) +
+    raw.slice(amountMatch.index + amountMatch[0].length)).trim();
   return { type: type, category: category, subcategory: subcategory, amount: amount, note: note || category };
 }
 
