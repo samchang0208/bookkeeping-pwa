@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FinBook">
 <title>FinBook</title>
-<link rel="manifest" href="manifest.webmanifest?v=55">
+<link rel="manifest" href="manifest.webmanifest?v=56">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=48">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=48">
-<link rel="stylesheet" href="styles.css?v=55">
+<link rel="stylesheet" href="styles.css?v=56">
 </head>
 <body>
 <header class="app-header">
@@ -132,9 +132,14 @@
         </div>
         <p id="f-subcategory-feedback" class="feedback" role="status"></p>
         <div class="two-col">
-          <label><span data-icon="calendar" class="label-icon"></span>日期
-            <input id="f-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2026-12-19" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})" required>
-          </label>
+          <div class="date-field">
+            <span class="date-field-label"><span data-icon="calendar" class="label-icon"></span>日期</span>
+            <button type="button" id="f-date-btn" class="date-btn" aria-haspopup="dialog" aria-label="日期，點選開啟日曆">
+              <span id="f-date-label" class="date-btn-value">選擇日期</span>
+              <span data-icon="calendar" class="date-btn-icon" aria-hidden="true"></span>
+            </button>
+            <input id="f-date" type="hidden">
+          </div>
           <label>備註（可留空）
             <input id="f-note" type="text" placeholder="例如：午餐" autocomplete="off">
           </label>
@@ -364,9 +369,14 @@
           </label>
         </div>
         <div class="two-col">
-          <label><span data-icon="calendar" class="label-icon"></span>目標日期（可留空）
-            <input id="g-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2027-12-31" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})">
-          </label>
+          <div class="date-field">
+            <span class="date-field-label"><span data-icon="calendar" class="label-icon"></span>目標日期（可留空）</span>
+            <button type="button" id="g-date-btn" class="date-btn" aria-haspopup="dialog" aria-label="目標日期，未設定，點選開啟日曆">
+              <span id="g-date-label" class="date-btn-value is-placeholder">未設定</span>
+              <span data-icon="calendar" class="date-btn-icon" aria-hidden="true"></span>
+            </button>
+            <input id="g-date" type="hidden">
+          </div>
           <label><span data-icon="trending" class="label-icon"></span>每月預計金額（可留空）
             <input id="g-monthly" type="number" inputmode="decimal" min="0" step="1" placeholder="5000">
           </label>
@@ -395,6 +405,25 @@
   </section>
 </main>
 
+<div id="date-picker" class="date-picker-backdrop" hidden>
+  <div class="date-picker" role="dialog" aria-modal="true" aria-labelledby="date-picker-title">
+    <div class="date-picker-head">
+      <button type="button" id="date-picker-prev" class="date-picker-nav" aria-label="上個月">‹</button>
+      <div id="date-picker-title" class="date-picker-title"></div>
+      <button type="button" id="date-picker-next" class="date-picker-nav" aria-label="下個月">›</button>
+    </div>
+    <div class="date-picker-weekdays" aria-hidden="true">
+      <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+    </div>
+    <div id="date-picker-grid" class="date-picker-grid" role="group" aria-label="選擇日期"></div>
+    <div class="date-picker-actions">
+      <button type="button" id="date-picker-clear" class="ghost" hidden>清除</button>
+      <button type="button" id="date-picker-today" class="ghost">今天</button>
+      <button type="button" id="date-picker-cancel" class="ghost">取消</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" hidden></div>
 
 <nav class="tab-bar" aria-label="主選單">
@@ -405,6 +434,6 @@
   <button data-tab="settings" data-icon="target"><span>計劃</span></button>
 </nav>
 
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 </body>
 </html>

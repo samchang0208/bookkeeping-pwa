@@ -920,6 +920,56 @@ function todayStr(d) {
   return d.getFullYear() + "-" + m + "-" + day;
 }
 function monthStr(d) { return todayStr(d).slice(0, 7); }
+/* 日曆選日期：純函式（月份格子計算），供 modal 與測試共用。month 為 0-11。 */
+function formatDateStr(year, month, day) {
+  return String(year).padStart(4, "0") + "-" +
+    String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+}
+function dateParts(v) {
+  var ok = validDateStr(v);
+  if (!ok) return null;
+  var p = ok.split("-");
+  return { year: Number(p[0]), month: Number(p[1]) - 1, day: Number(p[2]) };
+}
+function shiftMonth(year, month, delta) {
+  var d = new Date(year, month + delta, 1);
+  return { year: d.getFullYear(), month: d.getMonth() };
+}
+/* 回傳 6 週共 42 格（週日起），含上下月補格，date 一律 YYYY-MM-DD。 */
+function calendarMonthCells(year, month) {
+  var first = new Date(year, month, 1);
+  var start = new Date(year, month, 1 - first.getDay());
+  var cells = [];
+  for (var i = 0; i < 42; i++) {
+    var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    cells.push({
+      date: formatDateStr(d.getFullYear(), d.getMonth(), d.getDate()),
+      day: d.getDate(),
+      inMonth: d.getMonth() === month && d.getFullYear() === year
+    });
+  }
+  return cells;
+}
+/* 日期欄位是按鈕＋hidden input：值存 hidden input（格式不變），按鈕顯示同步。 */
+function syncDateField(id) {
+  var input = document.getElementById(id);
+  var label = document.getElementById(id + "-label");
+  var btn = document.getElementById(id + "-btn");
+  if (!input || !label) return;
+  var v = validDateStr(input.value);
+  label.textContent = v || (id === "g-date" ? "未設定" : "選擇日期");
+  label.classList.toggle("is-placeholder", !v);
+  if (btn) {
+    btn.setAttribute("aria-label",
+      (id === "g-date" ? "目標日期" : "日期") + "：" + (v || "未設定") + "，點選開啟日曆");
+  }
+}
+function setDateField(id, value) {
+  var input = document.getElementById(id);
+  if (!input) return;
+  input.value = validDateStr(value);
+  syncDateField(id);
+}
 function fmt(n) {
   var v = Math.round(Number(n) || 0);
   return (v < 0 ? "-NT$" : "NT$") + Math.abs(v).toLocaleString("zh-TW");
@@ -1603,6 +1653,7 @@ function renderGoals() {
 }
 function resetGoalForm() {
   document.getElementById("goal-form").reset();
+  syncDateField("g-date");
   document.getElementById("g-id").value = "";
   document.getElementById("g-type").value = "save";
   renderGoalTypeGrid();
@@ -1620,7 +1671,7 @@ function editGoal(id) {
   renderGoalTypeGrid();
   document.getElementById("g-target").value = g.targetAmount;
   document.getElementById("g-current").value = g.currentAmount;
-  document.getElementById("g-date").value = g.targetDate || "";
+  setDateField("g-date", g.targetDate || "");
   document.getElementById("g-monthly").value = g.monthlyAmount || "";
   document.getElementById("goal-form-title").innerHTML = icon("pen") + "編輯目標";
   document.getElementById("g-submit").textContent = "儲存修改";
@@ -1996,7 +2047,7 @@ function resetForm() {
   renderAccountGrid(defaultAccountId());
   syncAccountFieldVisibility();
   setNecessity("");
-  document.getElementById("f-date").value = todayStr();
+  setDateField("f-date", todayStr());
   setSelectedTags([]);
   document.getElementById("form-title").innerHTML = icon("pen") + "手動記一筆";
   document.getElementById("f-submit").textContent = "儲存";
@@ -2013,7 +2064,7 @@ function editEntry(id) {
   renderAccountGrid(e.accountId || "");
   syncAccountFieldVisibility();
   document.getElementById("f-amount").value = e.amount;
-  document.getElementById("f-date").value = e.date;
+  setDateField("f-date", e.date);
   document.getElementById("f-note").value = e.note || "";
   setNecessity(e.necessity || "");
   setSelectedTags(e.tags || []);
@@ -2487,6 +2538,110 @@ function initAccountForm() {
   });
 }
 
+/* ---------- 日曆選日期 modal（黑金，自製避免 iOS 原生 date input 溢出） ---------- */
+var datePickerState = {
+  targetId: "", allowClear: false, year: 0, month: 0, selected: "", returnFocus: null
+};
+function renderDatePicker() {
+  var st = datePickerState;
+  document.getElementById("date-picker-title").textContent =
+    st.year + " 年 " + (st.month + 1) + " 月";
+  document.getElementById("date-picker-clear").hidden = !st.allowClear;
+  var today = todayStr();
+  document.getElementById("date-picker-grid").innerHTML =
+    calendarMonthCells(st.year, st.month).map(function (cell) {
+      var parts = dateParts(cell.date);
+      var cls = "date-picker-day" +
+        (cell.inMonth ? "" : " other-month") +
+        (cell.date === today ? " is-today" : "") +
+        (cell.date === st.selected ? " selected" : "");
+      return '<button type="button" class="' + cls + '" data-date="' + cell.date + '"' +
+        ' aria-label="' + parts.year + " 年 " + (parts.month + 1) + " 月 " + parts.day + " 日" +
+        (cell.date === today ? "（今天）" : "") + '"' +
+        ' aria-pressed="' + (cell.date === st.selected) + '">' + cell.day + "</button>";
+    }).join("");
+}
+function openDatePicker(targetId, allowClear, trigger) {
+  var input = document.getElementById(targetId);
+  if (!input) return;
+  var selected = validDateStr(input.value);
+  var base = dateParts(selected) || dateParts(todayStr());
+  datePickerState = {
+    targetId: targetId, allowClear: !!allowClear,
+    year: base.year, month: base.month, selected: selected,
+    returnFocus: trigger || document.activeElement
+  };
+  renderDatePicker();
+  document.getElementById("date-picker").hidden = false;
+  document.body.classList.add("modal-open");
+  var focusCell = document.querySelector(
+    '#date-picker-grid .date-picker-day[data-date="' + (selected || todayStr()) + '"]');
+  (focusCell || document.getElementById("date-picker-next")).focus();
+}
+function closeDatePicker() {
+  document.getElementById("date-picker").hidden = true;
+  document.body.classList.remove("modal-open");
+  var back = datePickerState.returnFocus;
+  datePickerState.targetId = "";
+  if (back && typeof back.focus === "function") back.focus();
+}
+function pickDate(value) {
+  if (datePickerState.targetId) setDateField(datePickerState.targetId, value);
+  closeDatePicker();
+}
+function initDatePicker() {
+  var backdrop = document.getElementById("date-picker");
+  if (!backdrop) return;
+  var entryBtn = document.getElementById("f-date-btn");
+  if (entryBtn) entryBtn.addEventListener("click", function () {
+    openDatePicker("f-date", false, entryBtn);
+  });
+  var goalBtn = document.getElementById("g-date-btn");
+  if (goalBtn) goalBtn.addEventListener("click", function () {
+    openDatePicker("g-date", true, goalBtn);
+  });
+  syncDateField("f-date");
+  syncDateField("g-date");
+  document.getElementById("date-picker-prev").addEventListener("click", function () {
+    var m = shiftMonth(datePickerState.year, datePickerState.month, -1);
+    datePickerState.year = m.year; datePickerState.month = m.month;
+    renderDatePicker();
+  });
+  document.getElementById("date-picker-next").addEventListener("click", function () {
+    var m = shiftMonth(datePickerState.year, datePickerState.month, 1);
+    datePickerState.year = m.year; datePickerState.month = m.month;
+    renderDatePicker();
+  });
+  document.getElementById("date-picker-grid").addEventListener("click", function (ev) {
+    var day = ev.target.closest("button[data-date]");
+    if (day) pickDate(day.dataset.date);
+  });
+  document.getElementById("date-picker-today").addEventListener("click", function () {
+    pickDate(todayStr());
+  });
+  document.getElementById("date-picker-clear").addEventListener("click", function () {
+    pickDate("");
+  });
+  document.getElementById("date-picker-cancel").addEventListener("click", closeDatePicker);
+  backdrop.addEventListener("click", function (ev) {
+    if (ev.target === backdrop) closeDatePicker();
+  });
+  backdrop.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") { ev.preventDefault(); closeDatePicker(); return; }
+    if (ev.key !== "Tab") return;
+    var focusable = Array.prototype.filter.call(
+      backdrop.querySelectorAll("button"),
+      function (b) { return !b.hidden && !b.disabled; });
+    if (!focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (ev.shiftKey && document.activeElement === first) {
+      ev.preventDefault(); last.focus();
+    } else if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault(); first.focus();
+    }
+  });
+}
+
 function init() {
   document.querySelectorAll("[data-icon]").forEach(function (el) {
     el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
@@ -2520,6 +2675,7 @@ function init() {
     b.addEventListener("click", function () { setNecessity(b.dataset.necessity); });
   });
   resetForm();
+  initDatePicker();
 
   document.getElementById("nl-submit").addEventListener("click", submitNL);
   document.getElementById("nl-input").addEventListener("keydown", function (ev) {
