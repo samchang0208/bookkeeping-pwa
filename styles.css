@@ -605,3 +605,19 @@ button.primary, button.ghost, .file-label, .danger-btn { min-height: 48px; }
 }
 .subcat-row span:last-child { white-space: nowrap; }
 .subcat-none { opacity: .75; }
+
+.sub-chip-add { border-style: dashed; color: var(--gold); background: transparent; }
+.custom-sub-chip { padding: 0 6px 0 13px; gap: 2px; }
+.sub-chip-main {
+  border: none; background: none; color: inherit; font: inherit;
+  min-height: 40px; padding: 7px 2px; cursor: pointer;
+}
+.sub-chip-delete {
+  border: none; background: none; color: var(--muted); font-size: 17px; line-height: 1;
+  width: 28px; height: 32px; padding: 0; cursor: pointer; border-radius: 999px;
+}
+.custom-sub-chip.selected .sub-chip-delete { color: #171204; }
+.subcategory-add { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
+.subcategory-add[hidden] { display: none; }
+.subcategory-add input { flex: 1; min-width: 0; }
+.subcategory-add button { flex: none; min-height: 44px; padding: 0 16px; }

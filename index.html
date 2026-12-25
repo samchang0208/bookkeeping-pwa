@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FinBook">
 <title>FinBook</title>
-<link rel="manifest" href="manifest.webmanifest?v=54">
+<link rel="manifest" href="manifest.webmanifest?v=55">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/image.png?v=48">
 <link rel="icon" type="image/png" sizes="180x180" href="icons/image.png?v=48">
-<link rel="stylesheet" href="styles.css?v=54">
+<link rel="stylesheet" href="styles.css?v=55">
 </head>
 <body>
 <header class="app-header">
@@ -125,6 +125,12 @@
         <div id="f-category-grid" class="category-grid" role="group" aria-label="分類"></div>
         <div class="field-label" id="f-subcategory-label">子分類（選填）</div>
         <div id="f-subcategory-grid" class="chip-grid subcategory-grid" role="group" aria-label="子分類"></div>
+        <div id="f-subcategory-add" class="subcategory-add" hidden>
+          <input id="f-subcategory-new" type="text" maxlength="20" placeholder="新子分類名稱（最多 20 字）" autocomplete="off" aria-label="新子分類名稱">
+          <button type="button" id="f-subcategory-add-confirm" class="primary">確認</button>
+          <button type="button" id="f-subcategory-add-cancel" class="ghost">取消</button>
+        </div>
+        <p id="f-subcategory-feedback" class="feedback" role="status"></p>
         <div class="two-col">
           <label><span data-icon="calendar" class="label-icon"></span>日期
             <input id="f-date" type="text" inputmode="numeric" autocomplete="off" placeholder="2026-12-19" pattern="([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})" required>
@@ -399,6 +405,6 @@
   <button data-tab="settings" data-icon="target"><span>計劃</span></button>
 </nav>
 
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>

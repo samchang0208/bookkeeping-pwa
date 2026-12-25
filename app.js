@@ -45,12 +45,82 @@ var SUBCATEGORIES = {
   },
   company: { "公司信託提撥": ["每月提撥"] }
 };
+/* 使用者自訂子分類：state.customSubcategories {type:{category:[names]}}，與內建子分類合併顯示。
+   CUSTOM_SUBCATEGORIES 與 state 指向同一物件，讓 loadState 正規化紀錄前就能先載入。 */
+var CUSTOM_SUBCATEGORIES = {};
+var CUSTOM_SUBCATEGORY_MAX_LENGTH = 20;
+function normalizeCustomSubcategories(input) {
+  var out = {};
+  if (!input || typeof input !== "object" || Array.isArray(input)) return out;
+  Object.keys(CATEGORIES).forEach(function (type) {
+    var byCategory = input[type];
+    if (!byCategory || typeof byCategory !== "object" || Array.isArray(byCategory)) return;
+    CATEGORIES[type].forEach(function (category) {
+      var list = byCategory[category];
+      if (!Array.isArray(list)) return;
+      var builtin = (SUBCATEGORIES[type] || {})[category] || [];
+      var seen = {};
+      var names = [];
+      list.forEach(function (value) {
+        var name = String(value == null ? "" : value).trim();
+        if (!name || Array.from(name).length > CUSTOM_SUBCATEGORY_MAX_LENGTH) return;
+        if (builtin.indexOf(name) !== -1 || seen[name]) return;
+        seen[name] = true;
+        names.push(name);
+      });
+      if (names.length) {
+        if (!out[type]) out[type] = {};
+        out[type][category] = names;
+      }
+    });
+  });
+  return out;
+}
+function customSubcategoriesFor(type, category) {
+  return (((CUSTOM_SUBCATEGORIES || {})[type] || {})[category] || []).slice();
+}
+function isCustomSubcategory(type, category, subcategory) {
+  return customSubcategoriesFor(type, category).indexOf(String(subcategory || "").trim()) !== -1;
+}
 function subcategoriesFor(type, category) {
-  return ((SUBCATEGORIES[type] || {})[category] || []).slice();
+  return ((SUBCATEGORIES[type] || {})[category] || []).concat(customSubcategoriesFor(type, category));
 }
 function validSubcategory(type, category, subcategory) {
   var sub = String(subcategory || "").trim();
-  return subcategoriesFor(type, category).indexOf(sub) !== -1 ? sub : "";
+  if (!sub || Array.from(sub).length > CUSTOM_SUBCATEGORY_MAX_LENGTH) return "";
+  /* 內建與自訂子分類都有效；已刪除的自訂子分類若仍在舊紀錄裡，也保留名稱不洗掉。 */
+  return sub;
+}
+function addCustomSubcategory(type, category, name) {
+  var clean = String(name == null ? "" : name).trim();
+  if (!CATEGORIES[type] || CATEGORIES[type].indexOf(category) === -1) {
+    return { ok: false, error: "請先選擇分類。" };
+  }
+  if (!clean) return { ok: false, error: "請輸入子分類名稱。" };
+  if (Array.from(clean).length > CUSTOM_SUBCATEGORY_MAX_LENGTH) {
+    return { ok: false, error: "子分類名稱最多 " + CUSTOM_SUBCATEGORY_MAX_LENGTH + " 個字。" };
+  }
+  if (subcategoriesFor(type, category).indexOf(clean) !== -1) {
+    return { ok: false, error: "「" + clean + "」已經是這個分類的子分類了。" };
+  }
+  if (!CUSTOM_SUBCATEGORIES[type]) CUSTOM_SUBCATEGORIES[type] = {};
+  if (!Array.isArray(CUSTOM_SUBCATEGORIES[type][category])) CUSTOM_SUBCATEGORIES[type][category] = [];
+  CUSTOM_SUBCATEGORIES[type][category].push(clean);
+  if (typeof state !== "undefined" && state) state.customSubcategories = CUSTOM_SUBCATEGORIES;
+  return { ok: true, name: clean };
+}
+function deleteCustomSubcategory(type, category, name) {
+  var clean = String(name || "").trim();
+  var list = ((CUSTOM_SUBCATEGORIES[type] || {})[category] || []);
+  var index = list.indexOf(clean);
+  if (index === -1) return false;
+  list.splice(index, 1);
+  if (!list.length) delete CUSTOM_SUBCATEGORIES[type][category];
+  if (CUSTOM_SUBCATEGORIES[type] && !Object.keys(CUSTOM_SUBCATEGORIES[type]).length) {
+    delete CUSTOM_SUBCATEGORIES[type];
+  }
+  if (typeof state !== "undefined" && state) state.customSubcategories = CUSTOM_SUBCATEGORIES;
+  return true;
 }
 function categoryLabel(category, subcategory) {
   return category + (subcategory ? "・" + subcategory : "");
@@ -815,6 +885,8 @@ function loadState() {
     if (raw) {
       var parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.entries)) {
+        parsed.customSubcategories = normalizeCustomSubcategories(parsed.customSubcategories);
+        CUSTOM_SUBCATEGORIES = parsed.customSubcategories;
         parsed.entries = normalizeEntries(parsed.entries);
         parsed.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
         parsed.accounts = normalizeAccounts(parsed.accounts);
@@ -828,7 +900,8 @@ function loadState() {
       }
     }
   } catch (e) { /* 損壞則用預設 */ }
-  return { entries: [], accounts: [], holdings: [], goals: [], recurring: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+  CUSTOM_SUBCATEGORIES = {};
+  return { entries: [], accounts: [], holdings: [], goals: [], recurring: [], customSubcategories: CUSTOM_SUBCATEGORIES, defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
 }
 function saveState() {
   try {
@@ -1785,6 +1858,7 @@ function renderTypeGrid() {
   });
 }
 function fillCategories(type, selected, selectedSub) {
+  hideSubcategoryAddForm();
   var cats = CATEGORIES[type] || [];
   if (!selected || cats.indexOf(selected) === -1) selected = cats[0] || "";
   document.getElementById("f-category").value = selected;
@@ -1801,28 +1875,87 @@ function fillCategories(type, selected, selectedSub) {
   });
   fillSubcategories(type, selected, selectedSub);
 }
+function hideSubcategoryAddForm() {
+  var box = document.getElementById("f-subcategory-add");
+  var input = document.getElementById("f-subcategory-new");
+  var feedback = document.getElementById("f-subcategory-feedback");
+  if (box) box.hidden = true;
+  if (input) input.value = "";
+  if (feedback) feedback.textContent = "";
+}
 function fillSubcategories(type, category, selectedSub) {
   var subs = subcategoriesFor(type, category);
   var current = validSubcategory(type, category, selectedSub);
+  /* 舊紀錄用了已刪除的自訂子分類時，仍顯示一個已選 chip，編輯儲存不會把名稱洗掉。 */
+  if (current && subs.indexOf(current) === -1) subs = subs.concat([current]);
   document.getElementById("f-subcategory").value = current;
   var label = document.getElementById("f-subcategory-label");
   var grid = document.getElementById("f-subcategory-grid");
-  if (label) label.hidden = !subs.length;
+  if (label) label.hidden = false;
   if (!grid) return;
-  grid.hidden = !subs.length;
+  grid.hidden = false;
   grid.innerHTML = "";
   subs.forEach(function (sub) {
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "chip sub-chip" + (sub === current ? " selected" : "");
-    btn.innerHTML = "<span>" + esc(sub) + "</span>";
-    btn.setAttribute("aria-pressed", sub === current ? "true" : "false");
-    btn.addEventListener("click", function () {
-      /* 再點一次已選子分類即取消（選填，不拖慢記帳） */
+    var custom = isCustomSubcategory(type, category, sub);
+    if (!custom) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip sub-chip" + (sub === current ? " selected" : "");
+      btn.innerHTML = "<span>" + esc(sub) + "</span>";
+      btn.setAttribute("aria-pressed", sub === current ? "true" : "false");
+      btn.addEventListener("click", function () {
+        /* 再點一次已選子分類即取消（選填，不拖慢記帳） */
+        hideSubcategoryAddForm();
+        fillSubcategories(type, category, sub === current ? "" : sub);
+      });
+      grid.appendChild(btn);
+      return;
+    }
+    var wrap = document.createElement("span");
+    wrap.className = "chip sub-chip custom-sub-chip" + (sub === current ? " selected" : "");
+    var mainBtn = document.createElement("button");
+    mainBtn.type = "button";
+    mainBtn.className = "sub-chip-main";
+    mainBtn.textContent = sub;
+    mainBtn.setAttribute("aria-pressed", sub === current ? "true" : "false");
+    mainBtn.addEventListener("click", function () {
+      hideSubcategoryAddForm();
       fillSubcategories(type, category, sub === current ? "" : sub);
     });
-    grid.appendChild(btn);
+    var deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "sub-chip-delete";
+    deleteBtn.textContent = "×";
+    deleteBtn.title = "刪除自訂子分類";
+    deleteBtn.setAttribute("aria-label", "刪除自訂子分類「" + sub + "」");
+    deleteBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (!confirm("刪除自訂子分類「" + sub + "」？已使用它的紀錄會保留這個名稱。")) return;
+      if (deleteCustomSubcategory(type, category, sub)) {
+        saveState();
+        hideSubcategoryAddForm();
+        fillSubcategories(type, category, sub === current ? "" : current);
+        showToast("已刪除自訂子分類：" + sub);
+      }
+    });
+    wrap.appendChild(mainBtn);
+    wrap.appendChild(deleteBtn);
+    grid.appendChild(wrap);
   });
+  var addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "chip sub-chip sub-chip-add";
+  addBtn.textContent = "＋ 新增";
+  addBtn.setAttribute("aria-label", "新增自訂子分類");
+  addBtn.addEventListener("click", function () {
+    var box = document.getElementById("f-subcategory-add");
+    var input = document.getElementById("f-subcategory-new");
+    var feedback = document.getElementById("f-subcategory-feedback");
+    if (feedback) feedback.textContent = "";
+    if (box) box.hidden = false;
+    if (input) { input.value = ""; input.focus(); }
+  });
+  grid.appendChild(addBtn);
 }
 var toastTimer = null;
 function showToast(msg) {
@@ -2426,6 +2559,32 @@ function init() {
     return valid ? v : todayStr();
   }
 
+  function submitCustomSubcategory() {
+    var type = document.getElementById("f-type").value;
+    var category = document.getElementById("f-category").value;
+    var input = document.getElementById("f-subcategory-new");
+    var feedback = document.getElementById("f-subcategory-feedback");
+    var result = addCustomSubcategory(type, category, input ? input.value : "");
+    if (!result.ok) {
+      if (feedback) feedback.textContent = result.error;
+      if (input) input.focus();
+      return;
+    }
+    saveState();
+    hideSubcategoryAddForm();
+    fillSubcategories(type, category, result.name);
+    showToast("已新增子分類：" + category + "・" + result.name);
+  }
+  var subAddConfirm = document.getElementById("f-subcategory-add-confirm");
+  if (subAddConfirm) subAddConfirm.addEventListener("click", submitCustomSubcategory);
+  var subAddCancel = document.getElementById("f-subcategory-add-cancel");
+  if (subAddCancel) subAddCancel.addEventListener("click", hideSubcategoryAddForm);
+  var subAddInput = document.getElementById("f-subcategory-new");
+  if (subAddInput) subAddInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); submitCustomSubcategory(); }
+    if (ev.key === "Escape") hideSubcategoryAddForm();
+  });
+
   document.getElementById("entry-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var id = document.getElementById("f-id").value;
@@ -2641,10 +2800,11 @@ function init() {
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var payload = {
-      app: "bookkeeping-pwa", version: 6, exportedAt: new Date().toISOString(),
+      app: "bookkeeping-pwa", version: 7, exportedAt: new Date().toISOString(),
       settings: state.settings, entries: state.entries,
       accounts: state.accounts, holdings: state.holdings || [], goals: state.goals || [],
-      recurring: state.recurring || [], defaultAccountId: state.defaultAccountId
+      recurring: state.recurring || [], customSubcategories: state.customSubcategories || {},
+      defaultAccountId: state.defaultAccountId
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
@@ -2662,6 +2822,8 @@ function init() {
       var data = JSON.parse(text);
       if (!data || !Array.isArray(data.entries)) throw new Error("格式不符");
       if (!confirm("匯入將覆蓋目前 " + state.entries.length + " 筆紀錄，確定？")) return;
+      state.customSubcategories = normalizeCustomSubcategories(data.customSubcategories);
+      CUSTOM_SUBCATEGORIES = state.customSubcategories;
       state.entries = normalizeEntries(data.entries);
       state.accounts = normalizeAccounts(data.accounts);
       state.holdings = normalizeHoldings(data.holdings);
@@ -2681,7 +2843,8 @@ function init() {
 
   document.getElementById("btn-clear").addEventListener("click", function () {
     if (!confirm("確定清除全部紀錄與設定？此動作無法復原。")) return;
-    state = { entries: [], accounts: [], holdings: [], goals: [], recurring: [], defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
+    CUSTOM_SUBCATEGORIES = {};
+    state = { entries: [], accounts: [], holdings: [], goals: [], recurring: [], customSubcategories: CUSTOM_SUBCATEGORIES, defaultAccountId: "", settings: Object.assign({}, DEFAULT_SETTINGS) };
     expandedHoldingId = "";
     saveState(); renderAll(); resetForm(); resetAccountForm(); resetHoldingForm(); resetGoalForm(); resetRecurringForm();
   });
